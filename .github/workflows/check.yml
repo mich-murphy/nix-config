@@ -80,6 +80,9 @@ jobs:
     needs: build
     environment: dev-01
     runs-on: nscloud-ubuntu-24.04-amd64-16x32
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,9 +99,14 @@ jobs:
         run: .github/nixcache.sh start
       - name: Fetch dev-01's profile and check its signatures
         run: .github/deploy-dev-01.sh fetch
+      - name: Join the tailnet as an ephemeral tag:ci node
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
+          audience: api.tailscale.com/${{ vars.TS_DEPLOY_CLIENT_ID }}
+          tags: tag:ci
+          ping: 100.68.2.17
       - name: Deploy dev-01
-        env:
-          DEV_01_DEPLOY_KEY: ${{ secrets.DEV_01_DEPLOY_KEY }}
         run: .github/deploy-dev-01.sh activate
       - name: Stop the cache proxy
         if: always()

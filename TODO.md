@@ -6,10 +6,10 @@ Open work only.
 
 ## dev-01
 
-- [ ] Record CI's deploy key in the machines repo, so a rebuilt dev-01
-      keeps it. It was added by hand to `~/.ssh/authorized_keys` on
-      2026-11-24 as `restrict ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEUpYHixc/Ah8dLw67avNjJo+Frnl2an0pK+EiqXmjt3 nix-config-ci-deploy`.
-      Without it, CI's `deploy` job cannot reach dev-01.
+- [ ] After the first deploy over Tailscale succeeds: remove the old CI
+      key (`nix-config-ci-deploy`) from dev-01's `~/.ssh/authorized_keys`,
+      delete the `DEV_01_DEPLOY_KEY` secret, and delete the unused 2023
+      `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` repository secrets.
 
 - [ ] After the deploy that moves the agent CLIs to Nix: delete the
       installers' `claude`, `codex`, `node` and `npm` in `~/.local/bin` (now
