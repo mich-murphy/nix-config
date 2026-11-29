@@ -4,7 +4,7 @@ set -euo pipefail
 root=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
 link=$root/dev-01-profile
 profile_attr=.#deploy.nodes.dev-01.profiles.home.path
-host=bsncraft-dev-01.australiaeast.cloudapp.azure.com
+host=100.68.2.17
 host_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOUCugJu/n0HygdLoC1mtaYvVuJN92ZVIn164lBOVjoc"
 
 fetch() {
@@ -14,7 +14,6 @@ fetch() {
 }
 
 activate() (
-  : "${DEV_01_DEPLOY_KEY:?must hold the deploy SSH private key}"
   : "${GITHUB_SHA:?must name the commit being deployed}"
   : "${GITHUB_REPOSITORY:?must name the repository}"
 
@@ -41,16 +40,16 @@ activate() (
       exit 1
       ;;
   esac
-  (umask 077 && printf '%s\n' "$DEV_01_DEPLOY_KEY" >"$dir/key")
-  unset DEV_01_DEPLOY_KEY
   printf '%s %s\n' "$host" "$host_key" >"$dir/known_hosts"
   cat >"$dir/config" <<EOF
 Host dev-01
   HostName $host
   User dev
-  IdentityFile $dir/key
   IdentitiesOnly yes
   IdentityAgent none
+  PubkeyAuthentication no
+  PasswordAuthentication no
+  KbdInteractiveAuthentication no
   UserKnownHostsFile $dir/known_hosts
   StrictHostKeyChecking yes
   BatchMode yes

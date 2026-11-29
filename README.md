@@ -189,15 +189,27 @@ profile without building anything (`--max-jobs 0`) and checks that every path
 in it is signed by a trusted key or content-addressed, the rule dev-01 applies
 too (`.github/deploy-dev-01.sh fetch`). Then, if that commit is
 still the tip of `main`, it runs deploy-rs (`activate`), so a rerun of an
-older run cannot roll back a newer deploy. It connects with the
-`DEV_01_DEPLOY_KEY` secret, in the `dev-01` environment that only `main` may
-use, and pins dev-01's host key. dev-01's `~/.ssh/authorized_keys` holds the
-public half with `restrict`, which allows commands but no forwarding; the
-machines repo's bootstrap keeps it there:
+older run cannot roll back a newer deploy. It holds no SSH key. It joins the
+tailnet as an ephemeral `tag:ci` node, authenticated by GitHub's OIDC token,
+and connects to dev-01's tailnet address with Tailscale SSH as `dev`, pinning
+dev-01's host key. The tailnet policy (the `tailscale-acl` repository) lets
+`tag:ci` reach only port 22 on dev-01, and log in only as `dev`. Tailscale SSH
+does not read `authorized_keys`, so nothing there limits the session; it can
+run any command as `dev`, as the old deploy key could.
 
-```text
-restrict ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEUpYHixc/Ah8dLw67avNjJo+Frnl2an0pK+EiqXmjt3 nix-config-ci-deploy
-```
+The runner's credential is a Tailscale workload identity, created once in the
+admin console under Trust credentials, OpenID Connect:
+
+| Field   | Value                                            |
+| ------- | ------------------------------------------------ |
+| Issuer  | GitHub                                           |
+| Subject | `repo:mich-murphy/nix-config:environment:dev-01` |
+| Scope   | `auth_keys`, write                               |
+| Tag     | `tag:ci`                                         |
+
+Its client ID is not a secret. It is the `TS_DEPLOY_CLIENT_ID` variable of the
+`dev-01` environment, which only `main` may use; the subject means no other
+job or branch can exchange a token for it.
 
 To deploy from the Mac instead, for example while CI is down, check out a
 commit whose `build` run on `main` has finished. Home Manager marks its small
