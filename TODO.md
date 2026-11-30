@@ -94,18 +94,14 @@ any that are behind, then move the date on a month.
 - [ ] Moshi (`pkgs/moshi-hook`, 0.4.68): compare with Moshi's
       [Homebrew formula](https://github.com/rjyo/homebrew-moshi/blob/main/Formula/moshi-hook.rb).
       The README's Services section says how to update it.
-- [ ] plannotator-tui (`pkgs/plannotator-tui`, 0.10.0): compare with its
+- [ ] plannotator-tui (`pkgs/plannotator-tui`, 0.13.1): compare with its
       [releases](https://github.com/plannotator/plannotator-tui/releases).
       Refresh its patches on the new tag and bump `version`, `hash` and
       `cargoHash` together (README.md, Patched packages).
-      `test-races.patch` is upstream's unreleased
-      [a059de2](https://github.com/plannotator/plannotator-tui/commit/a059de2e74b5ca3d9cbb31a650902a3e6fa00ee6),
-      trimmed to files that exist at v0.10.0: drop it once a release after
-      v0.10.0 includes a059de2.
 - [ ] herdr-splits.nvim (README, Set up a Mac step 8): `v0.5.4` against its
       [tags](https://github.com/lmilojevicc/herdr-splits.nvim/tags).
       Reinstall on each host after a bump.
-- [ ] Annotate (`pkgs/herdr-plugin-annotate`): `dd147a9` (plugin 0.10.0)
+- [ ] Annotate (`pkgs/herdr-plugin-annotate`): `12bbd87` (plugin 0.13.1)
       against herdr-annotate's
       [main branch](https://github.com/plannotator/herdr-annotate/commits/main).
       Bump `rev`, `hash`, the runtime's `version` and `cargoHash`; the build

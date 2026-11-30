@@ -1,36 +1,39 @@
-From 8162103f6a8d2ca4c26f127f0d4dc9207909705c Mon Sep 17 00:00:00 2001
+From c401bc60d3aa36ee5fbecfbabd8e1d2f46f81642 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
-Date: Thu, 19 Nov 2026 14:28:17 +1100
+Date: Mon, 30 Nov 2026 13:31:06 +1100
 Subject: [PATCH] feat(theme): a border role for tables, unfocused note bubbles
- and the tree divider
+ and dividers
 
-Table borders came from tui-markdown's default dark gray, and the unfocused note bubbles and file-tree divider hardcoded the same colour, so no [colors] key could reach them. [colors] border now sets all three; the default stays dark gray, so nothing changes unless it is set.
+Table borders came from tui-markdown's default dark gray, and the unfocused note bubbles, the file-tree divider and the review's file-list and pane dividers hardcoded the same colour, so no [colors] key could reach them. [colors] border now sets them all; the default stays dark gray.
 ---
- README.md                                 | 1 +
- crates/plannotator-tui/src/app/draw.rs    | 4 ++--
- crates/plannotator-tui/src/config.rs      | 8 ++++++++
- crates/plannotator-tui/src/layout.rs      | 3 +++
- crates/plannotator-tui/src/review/rail.rs | 2 +-
- crates/plannotator-tui/src/theme.rs       | 9 +++++++++
- 6 files changed, 24 insertions(+), 3 deletions(-)
+ README.md                                       |  1 +
+ crates/plannotator-tui/src/app/draw.rs          |  4 ++--
+ crates/plannotator-tui/src/config.rs            |  8 ++++++++
+ crates/plannotator-tui/src/layout.rs            |  3 +++
+ crates/plannotator-tui/src/layout/tests.rs      |  9 +++++++++
+ crates/plannotator-tui/src/review/divider.rs    |  4 ++--
+ crates/plannotator-tui/src/review/files/draw.rs |  4 ++--
+ crates/plannotator-tui/src/review/rail.rs       |  2 +-
+ crates/plannotator-tui/src/theme.rs             | 16 ++++++++++++++++
+ 9 files changed, 44 insertions(+), 7 deletions(-)
 
 diff --git a/README.md b/README.md
-index 3fbba96..e3b2154 100644
+index a63608b..e341e6a 100644
 --- a/README.md
 +++ b/README.md
-@@ -286,6 +286,7 @@ # ~/.config/plannotator-tui/config.toml
- code-block = "light-yellow"  # fenced and indented code
+@@ -593,6 +593,7 @@ # ~/.config/plannotator-tui/config.toml
+ code-block = "light-yellow"  # every line of a code block under the roles above; follows code
  link = "blue"            # links, always underlined
  quote = "green"          # block quotes, always italic
-+border = "dark-gray"     # table borders, unfocused note bubbles and the tree divider
++border = "dark-gray"     # table borders, unfocused note bubbles and unlit dividers
+ search = "24"            # every match of a document search
+ search-current = "208"   # the match the cursor is on (black text by default); 214 on light
  ```
- 
- `cursor` and `selection` become plain backgrounds when set: the text on them keeps the
 diff --git a/crates/plannotator-tui/src/app/draw.rs b/crates/plannotator-tui/src/app/draw.rs
-index 697dd8b..1aeca4e 100644
+index 1366e44..2c35f50 100644
 --- a/crates/plannotator-tui/src/app/draw.rs
 +++ b/crates/plannotator-tui/src/app/draw.rs
-@@ -124,7 +124,7 @@ fn draw_tree(&self, frame: &mut Frame, area: Rect) {
+@@ -136,7 +136,7 @@ fn draw_tree(&self, frame: &mut Frame, area: Rect) {
          let Some(tree) = &self.tree else { return };
          let focused = self.focus == Focus::Tree;
          let border =
@@ -39,7 +42,7 @@ index 697dd8b..1aeca4e 100644
          let block = Block::default().borders(Borders::RIGHT).border_style(border);
          let inner = block.inner(area);
          frame.render_widget(block, area);
-@@ -365,7 +365,7 @@ fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
+@@ -394,7 +394,7 @@ fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
              }
              let highlighted = if rail_focused { index == self.rail_cursor } else { block == self.selected };
              let border =
@@ -49,11 +52,11 @@ index 697dd8b..1aeca4e 100644
              let sent = if self.is_file_review() && !self.open.store.is_pending(placed.annotation) {
                  " · sent"
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index f6384fe..96db6a1 100644
+index f87afac..f2a182b 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
-@@ -428,6 +428,14 @@ fn colors_are_read_by_role_and_roundtrip() {
-         assert_eq!(Config::parse(&text).expect("reparses"), config);
+@@ -521,6 +521,14 @@ fn mermaid_diagrams_are_drawn_unless_turned_off() {
+         assert!(!Config::parse("[ui]\nmermaid = false\n").expect("parses").ui.mermaid);
      }
  
 +    #[test]
@@ -65,13 +68,13 @@ index f6384fe..96db6a1 100644
 +    }
 +
      #[test]
-     fn markdown_color_roles_are_read_and_printed_back() {
-         let config =
+     fn a_color_may_be_a_bare_index() {
+         let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/layout.rs b/crates/plannotator-tui/src/layout.rs
-index 032271d..3b1c5f7 100644
+index f957b19..791e209 100644
 --- a/crates/plannotator-tui/src/layout.rs
 +++ b/crates/plannotator-tui/src/layout.rs
-@@ -50,6 +50,9 @@ fn link(&self) -> Style {
+@@ -80,6 +80,9 @@ fn link(&self) -> Style {
      fn blockquote(&self) -> Style {
          Style::new().fg(palette().quote).add_modifier(Modifier::ITALIC)
      }
@@ -80,12 +83,73 @@ index 032271d..3b1c5f7 100644
 +    }
  }
  
- /// Code-block lines take the `code-block` role, decided by the parse rather than by how the
+ #[derive(Debug)]
+diff --git a/crates/plannotator-tui/src/layout/tests.rs b/crates/plannotator-tui/src/layout/tests.rs
+index 62008f5..26ffcf6 100644
+--- a/crates/plannotator-tui/src/layout/tests.rs
++++ b/crates/plannotator-tui/src/layout/tests.rs
+@@ -319,3 +319,12 @@ fn code_block_lines_take_the_code_block_role_and_inline_code_keeps_the_code_role
+     let span = prose.spans.iter().find(|s| s.content == "make").expect("inline code span");
+     assert_eq!(span.style.fg, Some(palette().code));
+ }
++
++#[test]
++fn table_borders_take_the_border_role() {
++    let doc = Document::parse("| a | b |\n| - | - |\n| 1 | 2 |\n".to_owned());
++    let layout = DocLayout::build(&doc, 40);
++    let border =
++        layout.blocks[0].rows[0].line.spans.iter().find(|s| s.content.contains('─')).expect("top border");
++    assert_eq!(border.style.fg, Some(palette().border));
++}
+diff --git a/crates/plannotator-tui/src/review/divider.rs b/crates/plannotator-tui/src/review/divider.rs
+index 70ec90e..7ebc244 100644
+--- a/crates/plannotator-tui/src/review/divider.rs
++++ b/crates/plannotator-tui/src/review/divider.rs
+@@ -14,7 +14,7 @@
+ use ratatui::Frame;
+ use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ 
+ use super::Screen;
+ use super::files::fit;
+@@ -120,7 +120,7 @@ pub(super) fn draw(&self, frame: &mut Frame) {
+             let style = if lit == Some(*divider) {
+                 Style::new().fg(crate::theme::palette().accent)
+             } else {
+-                Style::new().fg(Color::DarkGray)
++                Style::new().fg(crate::theme::palette().border)
+             };
+             for y in rect.top()..rect.bottom() {
+                 buf.set_string(rect.x, y, "\u{2502}", style);
+diff --git a/crates/plannotator-tui/src/review/files/draw.rs b/crates/plannotator-tui/src/review/files/draw.rs
+index da08d4e..71ae163 100644
+--- a/crates/plannotator-tui/src/review/files/draw.rs
++++ b/crates/plannotator-tui/src/review/files/draw.rs
+@@ -7,7 +7,7 @@
+ 
+ use ratatui::Frame;
+ use ratatui::layout::Rect;
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ use unicode_width::UnicodeWidthStr as _;
+ 
+ use super::fit;
+@@ -169,7 +169,7 @@ pub(in crate::review) fn files_content_width(&self, listing: &Listing) -> u16 {
+     pub(in crate::review) fn draw_files(&mut self, frame: &mut Frame, area: Rect, listing: &Listing) {
+         let header = self.files_header(listing);
+         let buf = frame.buffer_mut();
+-        let divider = Style::new().fg(Color::DarkGray);
++        let divider = Style::new().fg(palette().border);
+         for y in area.top()..area.bottom() {
+             buf.set_string(area.right(), y, "\u{2502}", divider);
+         }
 diff --git a/crates/plannotator-tui/src/review/rail.rs b/crates/plannotator-tui/src/review/rail.rs
-index 5e6258b..000332a 100644
+index 35eaa94..c92ba60 100644
 --- a/crates/plannotator-tui/src/review/rail.rs
 +++ b/crates/plannotator-tui/src/review/rail.rs
-@@ -153,7 +153,7 @@ pub(super) fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
+@@ -203,7 +203,7 @@ pub(super) fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
                      let border = match (is_selected, self.focus == Focus::Notes) {
                          (true, true) => Style::new().fg(colour).bold(),
                          (true, false) => Style::new().fg(colour),
@@ -95,57 +159,64 @@ index 5e6258b..000332a 100644
                      let bubble = Block::default()
                          .borders(Borders::ALL)
 diff --git a/crates/plannotator-tui/src/theme.rs b/crates/plannotator-tui/src/theme.rs
-index 38edaea..e742770 100644
+index 1fd4bb3..286e768 100644
 --- a/crates/plannotator-tui/src/theme.rs
 +++ b/crates/plannotator-tui/src/theme.rs
-@@ -126,6 +126,8 @@ pub(crate) struct Palette {
+@@ -139,6 +139,9 @@ pub(crate) struct Palette {
      pub(crate) link: Color,
      /// Block quotes; always italic as well.
      pub(crate) quote: Color,
-+    /// Table borders, unfocused note bubbles and the unfocused file-tree divider.
++    /// Table borders, unfocused note bubbles, and the dividers of the file tree, the review's
++    /// file list and its panes when they are not lit.
 +    pub(crate) border: Color,
- }
- 
- /// The palette this app has always had. Dark terminals must see no change at all.
-@@ -147,6 +149,7 @@ pub(crate) struct Palette {
+     /// Every match of the document search.
+     pub(crate) search: Style,
+     /// The match the cursor is on.
+@@ -170,6 +173,7 @@ pub(crate) struct Palette {
      code_block: Color::LightYellow,
      link: Color::Blue,
      quote: Color::Green,
 +    border: Color::DarkGray,
- };
- 
- /// The same roles, light. The greys mirror the dark ones about the middle of the ramp, so
-@@ -172,6 +175,7 @@ pub(crate) struct Palette {
-     code_block: DARK.code_block,
+     // Blue and orange: no annotation tint, the block bar or the cursor uses either hue.
+     search: Style::new().bg(Color::Indexed(24)),
+     // Black from the 256-colour cube: ANSI black is whatever the terminal theme makes it.
+@@ -211,6 +215,7 @@ pub(crate) struct Palette {
+     code_block: Color::Indexed(94),
      link: DARK.link,
      quote: DARK.quote,
 +    border: DARK.border,
+     search: Style::new().bg(Color::Indexed(117)),
+     search_current: Style::new().bg(Color::Indexed(214)).fg(Color::Indexed(16)),
  };
- 
- /// A colour as `[colors]` writes it: a name (`yellow`, `light-cyan`), a 256-colour index
-@@ -295,6 +299,9 @@ pub(crate) struct Colors {
+@@ -347,6 +352,9 @@ pub(crate) struct Colors {
      pub(crate) link: Option<ColorValue>,
      #[serde(skip_serializing_if = "Option::is_none")]
      pub(crate) quote: Option<ColorValue>,
-+    /// Table borders, unfocused note bubbles and the unfocused file-tree divider.
++    /// Table borders, unfocused note bubbles and unlit dividers.
 +    #[serde(skip_serializing_if = "Option::is_none")]
 +    pub(crate) border: Option<ColorValue>,
- }
- 
- impl Palette {
-@@ -319,6 +326,7 @@ pub(crate) fn with(mut self, colors: &Colors) -> Self {
-         set(&mut self.code_block, colors.code_block);
+     /// Every match of the document search.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub(crate) search: Option<ColorValue>,
+@@ -383,6 +391,7 @@ pub(crate) fn with(mut self, colors: &Colors) -> Self {
+         set(&mut self.code_block, colors.code_block.or(colors.code));
          set(&mut self.link, colors.link);
          set(&mut self.quote, colors.quote);
 +        set(&mut self.border, colors.border);
          if let Some(ColorValue(color)) = colors.cursor {
              self.cursor = Style::new().bg(color);
          }
-@@ -479,6 +487,7 @@ fn the_dark_palette_is_unchanged() {
-         let markdown = (DARK.code, DARK.code_block, DARK.link, DARK.quote);
-         assert_eq!(markdown, (Color::LightYellow, Color::LightYellow, Color::Blue, Color::Green));
-         assert_eq!((LIGHT.code, LIGHT.code_block, LIGHT.link, LIGHT.quote), markdown);
-+        assert_eq!((DARK.border, LIGHT.border), (Color::DarkGray, Color::DarkGray));
+@@ -545,6 +554,13 @@ fn code_blocks_links_and_quotes_have_roles_of_their_own() {
+         assert_eq!((palette.code, palette.code_block), (Color::Indexed(166), Color::Reset));
      }
  
-     /// Nothing installs a palette in a test binary, so every existing snapshot and style
++    #[test]
++    fn borders_default_to_dark_gray_and_follow_the_border_role() {
++        assert_eq!((DARK.border, LIGHT.border), (Color::DarkGray, Color::DarkGray));
++        let colors = Colors { border: Some(ColorValue(Color::Indexed(60))), ..Colors::default() };
++        assert_eq!(LIGHT.with(&colors).border, Color::Indexed(60));
++    }
++
+     #[test]
+     fn the_dark_palette_is_unchanged() {
+         assert_eq!(DARK.block_bg, Color::Indexed(236));

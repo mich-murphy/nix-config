@@ -1,32 +1,33 @@
-From f6f334e70444fcb94521cbe2a0077c8b153f970c Mon Sep 17 00:00:00 2001
+From edecd5b939f41976a54e6c766935aeb6fa0786f2 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
-Date: Wed, 18 Nov 2026 22:42:29 +1100
+Date: Mon, 30 Nov 2026 13:29:53 +1100
 Subject: [PATCH] feat(render): fenced mermaid blocks drawn as text with [ui]
  mermaid
 
+A top-level mermaid fence is drawn by boxmaid (pinned =0.1.1) as box-drawing text in the code-block colour, on the first screens and the background layout path alike. A drag in a diagram selects the whole block, and a note on it quotes the Mermaid source. [ui] mermaid = false shows the source as code.
 ---
- Cargo.lock                              | 10 +++
- README.md                               | 14 ++++
- crates/plannotator-tui/Cargo.toml       |  3 +
- crates/plannotator-tui/src/app/input.rs | 10 ++-
- crates/plannotator-tui/src/app/tests.rs | 32 +++++++++
- crates/plannotator-tui/src/cli.rs       |  9 ++-
- crates/plannotator-tui/src/config.rs    |  9 +++
- crates/plannotator-tui/src/diagram.rs   | 93 +++++++++++++++++++++++++
- crates/plannotator-tui/src/doc.rs       |  9 ++-
- crates/plannotator-tui/src/layout.rs    | 36 ++++++++--
- crates/plannotator-tui/src/main.rs      |  1 +
- docs/decisions.md                       | 21 ++++++
- samples/diagrams.md                     | 48 +++++++++++++
- 13 files changed, 286 insertions(+), 9 deletions(-)
+ Cargo.lock                              |  10 +++
+ README.md                               |  13 +++
+ crates/plannotator-tui/Cargo.toml       |   3 +
+ crates/plannotator-tui/src/app/input.rs |  10 ++-
+ crates/plannotator-tui/src/app/tests.rs |  32 ++++++++
+ crates/plannotator-tui/src/cli.rs       |   1 +
+ crates/plannotator-tui/src/config.rs    |   9 +++
+ crates/plannotator-tui/src/diagram.rs   | 103 ++++++++++++++++++++++++
+ crates/plannotator-tui/src/doc.rs       |   4 +-
+ crates/plannotator-tui/src/layout.rs    |  45 ++++++++++-
+ crates/plannotator-tui/src/main.rs      |   1 +
+ docs/decisions.md                       |  17 ++++
+ samples/diagrams.md                     |  48 +++++++++++
+ 13 files changed, 292 insertions(+), 4 deletions(-)
  create mode 100644 crates/plannotator-tui/src/diagram.rs
  create mode 100644 samples/diagrams.md
 
 diff --git a/Cargo.lock b/Cargo.lock
-index 7587528..d399db8 100644
+index 107a1f6..f5dda92 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -217,6 +217,15 @@ version = "0.2.4"
+@@ -204,6 +204,15 @@ version = "0.2.4"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
  
@@ -42,44 +43,43 @@ index 7587528..d399db8 100644
  [[package]]
  name = "bstr"
  version = "1.13.1"
-@@ -1666,6 +1675,7 @@ name = "plannotator-tui"
- version = "0.10.0"
+@@ -1622,6 +1631,7 @@ name = "plannotator-tui"
+ version = "0.13.1"
  dependencies = [
   "anyhow",
 + "boxmaid",
   "diffs-rs",
-  "getrandom 0.3.4",
-  "plannotator-tui-hosts",
+  "diffs-syntect",
+  "diffs-two-face",
 diff --git a/README.md b/README.md
-index e8a57b8..3fbba96 100644
+index 5c32260..a63608b 100644
 --- a/README.md
 +++ b/README.md
-@@ -306,6 +306,20 @@ # ~/.config/plannotator-tui/config.toml
- Without `code_theme` nothing is highlighted, and a fence's opening line shows its backticks
- without the language name.
+@@ -623,6 +623,19 @@ # ~/.config/plannotator-tui/config.toml
+ or a quote too. Top-level code also shows its language at the top right when there is
+ room, and a line too long for the column continues on the next row.
  
-+Fenced `mermaid` blocks are drawn as box-drawing diagrams in the `code-block` colour,
-+whether or not `code_theme` is set:
++Fenced `mermaid` blocks are drawn as box-drawing diagrams in the `code-block` colour:
 +
 +```toml
 +[ui]
-+mermaid = true   # default; false shows the Mermaid source as plain code
++mermaid = true   # default; false shows the Mermaid source as code
 +```
 +
-+A diagram is drawn once, at the width the document has when it is opened or reloaded; a
-+later resize clips it rather than redrawing it. A block that cannot be drawn (a parse error,
-+an unsupported diagram type) shows its source instead. A drag anywhere in a diagram selects
-+the whole block, and a note on it quotes the Mermaid source, not the drawing. Mermaid
-+inside a list or quote is shown as code.
++A diagram is drawn at the width its block is laid out for; a later resize clips it rather
++than redrawing it. A block that cannot be drawn (a parse error, an unsupported diagram type)
++shows its source instead. A drag anywhere in a diagram selects the whole block, and a note
++on it quotes the Mermaid source, not the drawing. Mermaid inside a list or quote is shown
++as code.
 +
- On a wide terminal, `[ui]` can keep the text to a readable measure:
+ The comment box is 48 columns wide. `comment_width` changes that, down to a minimum of 38,
+ and a narrower pane still narrows it:
  
- ```toml
 diff --git a/crates/plannotator-tui/Cargo.toml b/crates/plannotator-tui/Cargo.toml
-index fbf4578..017779a 100644
+index 05b8e40..1bdbc2e 100644
 --- a/crates/plannotator-tui/Cargo.toml
 +++ b/crates/plannotator-tui/Cargo.toml
-@@ -33,6 +33,9 @@ tui-markdown = { version = "0.3.9", default-features = false, features = ["highl
+@@ -38,6 +38,9 @@ two-face = { package = "diffs-two-face", version = "0.1.0", default-features = f
  # OSC 11 by hand is forty lines and a dozen terminal quirks; this reads the reply off its own
  # tty handle, so it cannot race the event loop's reader. Three small crates, one author.
  terminal-colorsaurus = "1.0.3"
@@ -88,12 +88,12 @@ index fbf4578..017779a 100644
 +boxmaid = "=0.1.1"
  
  [target.'cfg(unix)'.dependencies]
- # Already in the tree through crossterm; polls the terminal for a hang-up (src/hangup.rs).
+ # Already in the tree through crossterm; polls the terminal for a hang-up (src/hangup.rs) and
 diff --git a/crates/plannotator-tui/src/app/input.rs b/crates/plannotator-tui/src/app/input.rs
-index dd7280f..b21a489 100644
+index a4a72cc..35edafc 100644
 --- a/crates/plannotator-tui/src/app/input.rs
 +++ b/crates/plannotator-tui/src/app/input.rs
-@@ -696,7 +696,15 @@ pub(super) fn finish_selection(&mut self) {
+@@ -722,7 +722,15 @@ pub(super) fn finish_selection(&mut self) {
          };
          let source = &self.open.doc.source;
          let end_char = source.get(hi..).and_then(|s| s.chars().next()).map_or(1, char::len_utf8);
@@ -111,10 +111,10 @@ index dd7280f..b21a489 100644
              && self.ui.copy_on_select
              && let Some(text) = source.get(range.clone())
 diff --git a/crates/plannotator-tui/src/app/tests.rs b/crates/plannotator-tui/src/app/tests.rs
-index 8098b36..3e7fa02 100644
+index 2ca8382..19bf381 100644
 --- a/crates/plannotator-tui/src/app/tests.rs
 +++ b/crates/plannotator-tui/src/app/tests.rs
-@@ -1602,3 +1602,35 @@ fn ctrl_p_in_a_reply_review_still_picks_another_reply() {
+@@ -1656,3 +1656,35 @@ fn ctrl_p_in_a_reply_review_still_picks_another_reply() {
      app.handle_event(&Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL))).expect("ctrl+p");
      assert_eq!(app.mode, Mode::Pick);
  }
@@ -151,62 +151,40 @@ index 8098b36..3e7fa02 100644
 +    assert!(original.contains("flowchart LR") && !original.contains('─'), "{original}");
 +}
 diff --git a/crates/plannotator-tui/src/cli.rs b/crates/plannotator-tui/src/cli.rs
-index a224ef9..1d4b6bc 100644
+index 05c2c89..85d940e 100644
 --- a/crates/plannotator-tui/src/cli.rs
 +++ b/crates/plannotator-tui/src/cli.rs
-@@ -603,6 +603,7 @@ pub(crate) fn with_terminal<T>(
-     // Like the rest of the file, a code theme that fails to load does not stop the review: code
-     // stays plain, and `plannotator-tui config` names the file and what is wrong with it.
-     let _ = crate::code_theme::install(&config);
+@@ -637,6 +637,7 @@ pub(crate) fn with_terminal<T>(
+         crate::theme::resolve(|key| std::env::var(key).ok(), config.ui.theme, crate::theme::detect)?,
+         &config.colors,
+     );
 +    crate::diagram::install(config.ui.mermaid);
      let mut terminal = ratatui::init();
-     #[cfg(unix)]
-     crate::hangup::watch();
-@@ -699,7 +700,9 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, mut app: App) -> Result<O
- 
- /// Headless timing of the expensive paths: parse, per-block render + align, and reflow.
- fn bench(path: &PathBuf) -> Result<()> {
--    crate::code_theme::install(&Config::load()?)?;
-+    let config = Config::load()?;
-+    crate::code_theme::install(&config)?;
-+    crate::diagram::install(config.ui.mermaid);
-     let source = open_file(path)?;
-     let bytes = source.content.len();
-     let t = Instant::now();
-@@ -748,7 +751,9 @@ fn snapshot(
- ) -> Result<()> {
-     use ratatui::backend::TestBackend;
-     use ratatui::style::Modifier;
--    crate::code_theme::install(&Config::load().unwrap_or_default())?;
-+    let config = Config::load().unwrap_or_default();
-+    crate::code_theme::install(&config)?;
-+    crate::diagram::install(config.ui.mermaid);
-     let mut terminal = ratatui::Terminal::new(TestBackend::new(cols, rows))?;
-     let mut app = open_app(path, doc_width(cols), false)?;
-     terminal.draw(|frame| app.draw(frame))?;
+     // From here a code review's git runs in the background, off the terminal.
+     plannotator_tui_review::children::screen_taken(true);
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index 418d656..f6384fe 100644
+index fde0c94..f87afac 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
-@@ -49,6 +49,8 @@ pub(crate) struct UiConfig {
-     /// home folder; a relative path is read from this file's folder (see `code_theme`).
-     #[serde(skip_serializing_if = "Option::is_none")]
-     pub(crate) code_theme: Option<String>,
+@@ -60,6 +60,8 @@ pub(crate) struct UiConfig {
+     /// How the notes rail starts: `when-notes`, `shown` or `hidden`. A choice made with
+     /// `toggle-notes` (`z`) is remembered and wins over it; see `notes_rail`.
+     pub(crate) notes_rail: RailStart,
 +    /// Draw fenced `mermaid` blocks as diagrams; off shows their source as code.
 +    pub(crate) mermaid: bool,
  }
  
  impl Default for UiConfig {
-@@ -61,6 +63,7 @@ fn default() -> Self {
+@@ -72,6 +74,7 @@ fn default() -> Self {
              copy_on_select: true,
              comment_width: 48,
-             code_theme: None,
+             notes_rail: RailStart::default(),
 +            mermaid: true,
          }
      }
  }
-@@ -395,6 +398,12 @@ fn a_code_theme_is_unset_by_default_and_printed_when_set() {
-         assert!(shown.contains("code_theme = \"~/night.tmTheme\""), "{shown}");
+@@ -512,6 +515,12 @@ fn code_block_link_and_quote_roles_are_read_and_printed_back() {
+         assert_eq!(Config::parse(&shown).expect("reparses"), config);
      }
  
 +    #[test]
@@ -216,18 +194,18 @@ index 418d656..f6384fe 100644
 +    }
 +
      #[test]
-     fn copy_on_select_defaults_on_and_turns_off() {
-         assert!(Config::default().ui.copy_on_select);
+     fn a_color_may_be_a_bare_index() {
+         let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/diagram.rs b/crates/plannotator-tui/src/diagram.rs
 new file mode 100644
-index 0000000..d8c7e08
+index 0000000..cac75fe
 --- /dev/null
 +++ b/crates/plannotator-tui/src/diagram.rs
-@@ -0,0 +1,93 @@
-+//! Fenced `mermaid` blocks drawn as box-drawing text by `boxmaid` (decision 20).
+@@ -0,0 +1,103 @@
++//! Fenced `mermaid` blocks drawn as box-drawing text by `boxmaid` (decision 19).
 +//!
-+//! A diagram is drawn once, at the width the layout is built for, and clipped like code on a
-+//! later resize. Its glyphs have no source characters, so every cell maps to the block's
++//! A diagram is drawn once, at the width its block is laid out for, and clipped like code on
++//! a later resize. Its glyphs have no source characters, so every cell maps to the block's
 +//! first byte: a note on the block highlights the drawing, and a drag in it widens to the
 +//! whole block (`App::finish_selection`). Anything `boxmaid` cannot draw shows its source.
 +
@@ -249,6 +227,11 @@ index 0000000..d8c7e08
 +/// Fix `[ui] mermaid` for this process. The first call wins.
 +pub(crate) fn install(on: bool) {
 +    let _ = ENABLED.set(on);
++}
++
++/// Whether a fence's info string names Mermaid.
++pub(crate) fn is_mermaid(info: &str) -> bool {
++    info.split_whitespace().next() == Some("mermaid")
 +}
 +
 +/// The fenced block `source`, starting at absolute byte `start`, drawn `width` columns wide;
@@ -273,7 +256,7 @@ index 0000000..d8c7e08
 +#[allow(clippy::expect_used, reason = "tests assert by panicking")]
 +mod tests {
 +    use crate::doc::Document;
-+    use crate::layout::DocLayout;
++    use crate::layout::{DocLayout, RenderedBlock};
 +
 +    const FLOW: &str = "```mermaid\nflowchart LR\n  Draft --> Review --> Approve\n```\n";
 +
@@ -283,62 +266,58 @@ index 0000000..d8c7e08
 +
 +    #[test]
 +    fn a_mermaid_fence_is_drawn_in_box_drawing_mapped_to_its_block() {
-+        let layout = DocLayout::build_with(&Document::parse(FLOW.to_owned()), 80, true);
++        let layout = DocLayout::build(&Document::parse(FLOW.to_owned()), 80);
 +        assert!(layout.is_diagram(0));
 +        let drawn = rows(&layout);
 +        assert!(
 +            drawn.iter().any(|r| r.contains('─')) && drawn.iter().all(|r| !r.contains("-->")),
 +            "{drawn:?}"
 +        );
-+        let cells = layout.blocks.iter().flat_map(|b| &b.rows).flat_map(|r| &r.cells);
-+        assert!(cells.copied().all(|c| c == Some(0)));
++        let cells: Vec<usize> = layout
++            .blocks
++            .iter()
++            .flat_map(|b| &b.rows)
++            .flat_map(|r| r.cells.iter().flatten().copied())
++            .collect();
++        assert!(!cells.is_empty() && cells.iter().all(|&c| c == 0), "{cells:?}");
 +    }
 +
 +    #[test]
 +    fn mermaid_that_does_not_parse_shows_its_source() {
-+        let doc = Document::parse("```mermaid\nthis is not mermaid\n```\n".to_owned());
-+        let layout = DocLayout::build_with(&doc, 80, true);
++        let layout =
++            DocLayout::build(&Document::parse("```mermaid\nthis is not mermaid\n```\n".to_owned()), 80);
 +        assert!(!layout.is_diagram(0));
-+        assert!(rows(&layout).iter().any(|r| r == "this is not mermaid"));
++        assert!(rows(&layout).iter().any(|r| r.contains("this is not mermaid")));
 +    }
 +
 +    #[test]
 +    fn with_mermaid_off_the_fence_shows_its_source() {
-+        let layout = DocLayout::build_with(&Document::parse(FLOW.to_owned()), 80, false);
-+        assert!(!layout.is_diagram(0));
-+        assert!(rows(&layout).iter().any(|r| r == "flowchart LR"));
++        let block = RenderedBlock::new_with(&Document::parse(FLOW.to_owned()), 0, 80, false);
++        let rows: Vec<String> = block.rows.iter().map(|r| r.line.to_string()).collect();
++        assert!(rows.iter().any(|r| r.contains("flowchart LR")), "{rows:?}");
 +    }
 +
 +    #[test]
 +    fn diagram_rows_clip_at_the_width() {
-+        let mut layout = DocLayout::build_with(&Document::parse(FLOW.to_owned()), 80, true);
++        let mut layout = DocLayout::build(&Document::parse(FLOW.to_owned()), 80);
 +        assert!(rows(&layout).iter().any(|r| r.chars().count() > 12));
 +        layout.reflow(12);
 +        assert!(layout.blocks.iter().flat_map(|b| &b.rows).all(|r| r.cells.len() <= 12));
 +    }
 +}
 diff --git a/crates/plannotator-tui/src/doc.rs b/crates/plannotator-tui/src/doc.rs
-index c7103d9..8c0d420 100644
+index 88d0db0..8fc2366 100644
 --- a/crates/plannotator-tui/src/doc.rs
 +++ b/crates/plannotator-tui/src/doc.rs
-@@ -7,14 +7,16 @@
- 
- use std::ops::Range;
- 
--use pulldown_cmark::{Event, Options, Parser, Tag};
-+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
- 
- #[derive(Debug, Clone, Copy, PartialEq, Eq)]
- pub(crate) enum BlockKind {
-     Heading,
+@@ -16,6 +16,8 @@ pub(crate) enum BlockKind {
      Paragraph,
      List,
      CodeBlock,
-+    /// A fenced block whose info string starts with `mermaid`, drawn as a diagram.
++    /// A fenced `mermaid` block the layout drew as a diagram. The parse never makes one.
 +    Diagram,
      BlockQuote,
      Table,
-     Rule,
+     DefinitionList,
 @@ -27,7 +29,7 @@ pub(crate) enum BlockKind {
  impl BlockKind {
      /// Code and tables keep their columns; everything else word-wraps.
@@ -348,29 +327,19 @@ index c7103d9..8c0d420 100644
      }
  }
  
-@@ -80,6 +82,9 @@ fn kind_of(tag: &Tag<'_>) -> BlockKind {
-         Tag::Heading { .. } => BlockKind::Heading,
-         Tag::Paragraph => BlockKind::Paragraph,
-         Tag::List(_) => BlockKind::List,
-+        Tag::CodeBlock(CodeBlockKind::Fenced(info)) if info.split_whitespace().next() == Some("mermaid") => {
-+            BlockKind::Diagram
-+        }
-         Tag::CodeBlock(_) => BlockKind::CodeBlock,
-         Tag::BlockQuote(_) => BlockKind::BlockQuote,
-         Tag::Table(_) => BlockKind::Table,
 diff --git a/crates/plannotator-tui/src/layout.rs b/crates/plannotator-tui/src/layout.rs
-index 9d87c07..032271d 100644
+index de41a7d..f957b19 100644
 --- a/crates/plannotator-tui/src/layout.rs
 +++ b/crates/plannotator-tui/src/layout.rs
-@@ -13,6 +13,7 @@
- use tui_markdown::{Options, StyleSheet};
- 
- use crate::code_theme::{self, without_languages};
-+use crate::diagram;
+@@ -23,6 +23,7 @@
  
  use crate::cjk_emphasis::{protect, strip_marks};
  use crate::decorate::{self, Decorated, RULE, Syntax};
-@@ -70,6 +71,8 @@ pub(crate) struct RenderedBlock {
++use crate::diagram;
+ use crate::doc::{BlockKind, Document, Opening};
+ use crate::srcmap::{LineOffsets, align};
+ use crate::theme::palette;
+@@ -88,6 +89,8 @@ pub(crate) struct RenderedBlock {
      /// Per line, per char: absolute source byte offset (cached with `text`).
      offsets: Vec<LineOffsets>,
      kind: BlockKind,
@@ -378,58 +347,66 @@ index 9d87c07..032271d 100644
 +    range: Range<usize>,
      /// Per line, how its wrapped rows start; empty when nothing hangs.
      hangs: Vec<Hang>,
-     /// Rows for the current width.
-@@ -108,17 +111,17 @@ fn render_block_with(doc: &Document, index: usize, options: &Options<Styles>) ->
-     // `tui-markdown` omits a line it fails to highlight. Rendered, a code block has at least
-     // as many lines as its source, so fewer means a line went missing: render it plain.
-     if options.selected_code_theme().is_some()
--        && doc.blocks.get(index).is_some_and(|b| b.kind == BlockKind::CodeBlock)
-+        && doc.blocks.get(index).is_some_and(|b| matches!(b.kind, BlockKind::CodeBlock | BlockKind::Diagram))
-         && text.lines.len() < source.lines().count()
-     {
-         text = render(&without_languages(source), options);
-     }
-     let plain: Vec<String> = text.lines.iter().map(ToString::to_string).collect();
-     let block = doc.blocks.get(index);
-     let base = block.map_or(0, |b| b.range.start);
-     if !block.is_some_and(|b| matches!(b.kind, BlockKind::List | BlockKind::BlockQuote)) {
-         let offsets = align(&plain, source, base);
--        if let Some(code) = block.filter(|b| b.kind == BlockKind::CodeBlock) {
-+        if let Some(code) = block.filter(|b| matches!(b.kind, BlockKind::CodeBlock | BlockKind::Diagram)) {
-             paint_code_lines(&mut text, &offsets, std::slice::from_ref(&code.range));
-         }
-         return Decorated { text, offsets, hangs: Vec::new() };
-@@ -145,13 +148,27 @@ pub(crate) fn own(text: Text<'_>) -> Text<'static> {
- impl DocLayout {
-     /// Render every block once (the expensive part) and lay out for `width`.
-     pub(crate) fn build(doc: &Document, width: usize) -> Self {
-+        Self::build_with(doc, width, diagram::enabled())
+     /// A heading's level.
+@@ -116,7 +119,12 @@ pub(crate) struct DocLayout {
+ impl RenderedBlock {
+     /// Render block `index` of `doc` (the expensive part) and lay it out `width` columns wide.
+     fn new(doc: &Document, index: usize, width: usize) -> Self {
+-        let mut block = render_block(doc, index);
++        Self::new_with(doc, index, width, diagram::enabled())
 +    }
 +
-+    /// [`Self::build`], with fenced `mermaid` drawn as diagrams or shown as code.
-+    pub(crate) fn build_with(doc: &Document, width: usize, mermaid: bool) -> Self {
-         let blocks = doc
-             .blocks
-             .iter()
-             .enumerate()
-             .map(|(i, block)| {
--                let Decorated { text, offsets, hangs } = render_block(doc, i);
--                RenderedBlock { text, offsets, kind: block.kind, hangs, rows: Vec::new(), first_row: 0 }
-+                let drawn = (mermaid && block.kind == BlockKind::Diagram)
-+                    .then(|| diagram::draw(doc.block_text(i), block.range.start, width))
-+                    .flatten();
-+                let (decorated, kind) = match drawn {
-+                    Some(drawn) => (drawn, BlockKind::Diagram),
-+                    None if block.kind == BlockKind::Diagram => (render_block(doc, i), BlockKind::CodeBlock),
-+                    None => (render_block(doc, i), block.kind),
-+                };
-+                let Decorated { text, offsets, hangs } = decorated;
-+                let range = block.range.clone();
-+                RenderedBlock { text, offsets, kind, range, hangs, rows: Vec::new(), first_row: 0 }
-             })
-             .collect();
-         let mut layout = Self { width: 0, blocks, total_rows: 0 };
-@@ -184,6 +201,11 @@ pub(crate) fn reflow(&mut self, width: usize) {
++    /// [`Self::new`], with a fenced `mermaid` block drawn as a diagram or shown as code.
++    pub(crate) fn new_with(doc: &Document, index: usize, width: usize, mermaid: bool) -> Self {
++        let mut block = render_block(doc, index, width, mermaid);
+         block.wrap(width);
+         block
+     }
+@@ -144,20 +152,42 @@ fn wrap(&mut self, width: usize) {
+     }
+ }
+ 
+-fn render_block(doc: &Document, index: usize) -> RenderedBlock {
++/// Block `index` rendered. With `mermaid` on, a `mermaid` fence is drawn `width` columns wide.
++fn render_block(doc: &Document, index: usize, width: usize, mermaid: bool) -> RenderedBlock {
+     let source = doc.block_text(index);
+     let kind = doc.blocks.get(index).map_or(BlockKind::Other, |b| b.kind);
+     let base = doc.blocks.get(index).map_or(0, |b| b.range.start);
+     let opening = doc.blocks.get(index).map(|b| &b.opening);
++    let range = doc.blocks.get(index).map_or(0..0, |b| b.range.clone());
++    if mermaid
++        && kind == BlockKind::CodeBlock
++        && let Some(Opening::Code(info)) = opening
++        && diagram::is_mermaid(info)
++        && let Some(Decorated { text, offsets, hangs }) = diagram::draw(source, base, width)
++    {
++        return RenderedBlock {
++            text,
++            offsets,
++            kind: BlockKind::Diagram,
++            range,
++            hangs,
++            heading: None,
++            code: None,
++            nested: Vec::new(),
++            rows: Vec::new(),
++            first_row: 0,
++        };
++    }
+     let protected = protect(source);
+     let styles = Styles { fences: kind != BlockKind::CodeBlock };
+     let text = own(tui_markdown::from_str_with_options(&protected, &Options::new(styles)));
+     let text = if matches!(protected, Cow::Owned(_)) { strip_marks(text) } else { text };
+     let plain: Vec<String> = text.lines.iter().map(ToString::to_string).collect();
+     let block = |Decorated { text, offsets, hangs }, nested| RenderedBlock {
+         text,
+         offsets,
+         kind,
++        range: range.clone(),
+         hangs,
+         heading: match opening {
+             Some(Opening::Heading(level)) => Some(*level),
+@@ -317,6 +347,11 @@ fn place(&mut self) {
          self.total_rows = row.saturating_sub(BLOCK_GAP);
      }
  
@@ -441,7 +418,7 @@ index 9d87c07..032271d 100644
      /// Which block owns a document row (gap rows belong to nobody).
      pub(crate) fn block_at_row(&self, row: usize) -> Option<usize> {
          let idx = self.blocks.partition_point(|b| b.first_row <= row);
-@@ -217,6 +239,12 @@ pub(crate) fn first_row_in_range(&self, block: usize, range: &Range<usize>) -> O
+@@ -383,6 +418,12 @@ pub(crate) fn first_row_in_range(&self, block: usize, range: &Range<usize>) -> O
      pub(crate) fn rendered_in_range(&self, source: &str, range: &Range<usize>) -> String {
          let mut out = String::new();
          for block in &self.blocks {
@@ -455,46 +432,42 @@ index 9d87c07..032271d 100644
              let mut last_offset: Option<usize> = None;
              let chars = block.text.lines.iter().zip(&block.offsets).flat_map(|(line, offsets)| {
 diff --git a/crates/plannotator-tui/src/main.rs b/crates/plannotator-tui/src/main.rs
-index 357cdb4..8b749f6 100644
+index 239aaf1..f202c51 100644
 --- a/crates/plannotator-tui/src/main.rs
 +++ b/crates/plannotator-tui/src/main.rs
-@@ -9,6 +9,7 @@
+@@ -8,6 +8,7 @@
  mod config;
  mod decorate;
  mod delivery;
 +mod diagram;
  mod doc;
+ mod doc_search;
  mod editor;
- mod export;
 diff --git a/docs/decisions.md b/docs/decisions.md
-index cfd1350..b8af265 100644
+index 0b6bfcf..4c03c22 100644
 --- a/docs/decisions.md
 +++ b/docs/decisions.md
-@@ -513,3 +513,24 @@ ## 19. Syntax highlighting needs a theme of your own (2026-11-18)
- test; it is two comparisons, kept because a lost line could not be seen or annotated. Highlighted lines carry only foreground colours on
- their spans and the source's own characters, so alignment maps them as before.
- 
-+## 20. Mermaid drawn as text with boxmaid (2026-11-18)
+@@ -515,3 +515,20 @@ ## 18. Colour roles for code blocks, links and quotes (2026-11-30)
+ line colour of a top-level code block (`Styles::code` when no fences are drawn) and of
+ fenced code in a list or quote (`nested::restyle`). The `code-*` grammar roles sit on the
+ spans and win over it. Left unset, `code-block` follows `code`, so nothing changes.
 +
-+Local patch, not upstream. A top-level fence whose info string starts with `mermaid` is a
-+`Diagram` block, drawn by `boxmaid` (pinned `=0.1.1`) as box-drawing text in the
-+`code-block` colour; `[ui] mermaid = false` turns it back into plain code. Why boxmaid: its
-+output is closest to Pi's own Mermaid renderer, it adds six crates (no C, no JavaScript),
-+and its failure mode is harmless here: a block it cannot draw shows its source. Its
-+optional `ratatui` feature targets ratatui 0.29 and stays off; the `Picture`'s lines are
-+turned into `Text` here. The risk is its youth: one author, a 0.1 version. The exact pin
++## 19. Mermaid drawn as text with boxmaid (2026-11-30)
++
++Local patch, not upstream. A top-level fence whose info string starts with `mermaid` is drawn
++by `boxmaid` (pinned `=0.1.1`) as box-drawing text in the `code-block` colour, and its laid
++out block is a `Diagram`; `[ui] mermaid = false` leaves it a code block. The drawing happens
++in `render_block`, which both the first screens and the background layout thread go
++through, at the width the block is laid out for. Why boxmaid: its output is closest to Pi's
++own Mermaid renderer, it adds no C and no JavaScript, and a block it cannot draw shows its
++source. Its optional `ratatui` feature targets ratatui 0.29 and stays off. The exact pin
 +makes every upgrade a deliberate one, to be checked with `samples/diagrams.md`.
 +
-+Glyphs have no source characters, so alignment cannot place them. Every diagram cell maps
-+to the block's first byte instead, which lets a note on the block highlight the drawing and
-+lets jump-to find it, and a drag that touches a diagram widens to the whole block. A note's
-+quote and its rendered `originalText` are both the Mermaid source, never the drawing.
-+
-+A diagram is drawn once, at the width the layout is built with (open or reload), and clipped
-+like code on a resize. Redrawing on reflow would put rendering back on the resize path;
-+it can come later if clipping bothers anyone. Mermaid nested in a list or quote is not
-+drawn: it is part of that block and shows as code.
-+
++Glyphs have no source characters, so every diagram cell maps to the block's first byte. A
++note on the block highlights the drawing, a drag that touches a diagram widens to the whole
++block, and a note's quote and `originalText` are the Mermaid source, never the drawing. A
++resize clips the drawing like code rather than redrawing it. Mermaid nested in a list or
++quote is not drawn.
 diff --git a/samples/diagrams.md b/samples/diagrams.md
 new file mode 100644
 index 0000000..60b027b

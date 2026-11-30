@@ -25,10 +25,7 @@ let
       2
     ];
   plannotatorTuiConfig = (pkgs.formats.toml { }).generate "plannotator-tui-config.toml" {
-    ui = {
-      theme = "dark";
-      code_theme = "${tokyonight}/sublime/tokyonight_night.tmTheme";
-    };
+    ui.theme = "dark";
     colors = {
       accent = piColors.accent;
       heading = piColors.mdHeading;
@@ -42,6 +39,12 @@ let
       cursor = tokyonightPalette.dark3;
       selection = piColors.selectedBg;
       code = piColors.mdCode;
+      code-keyword = piColors.syntaxKeyword;
+      code-string = piColors.syntaxString;
+      code-number = piColors.syntaxNumber;
+      code-function = piColors.syntaxFunction;
+      code-type = piColors.syntaxType;
+      code-comment = piColors.syntaxComment;
       code-block = "reset";
       link = piColors.mdLink;
       quote = piColors.mdQuote;
