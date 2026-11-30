@@ -6,10 +6,16 @@ Open work only.
 
 ## dev-01
 
-- [ ] After the first deploy over Tailscale succeeds: remove the old CI
-      key (`nix-config-ci-deploy`) from dev-01's `~/.ssh/authorized_keys`,
-      delete the `DEV_01_DEPLOY_KEY` secret, and delete the unused 2023
-      `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` repository secrets.
+- [ ] Point the Mac's `dev-01` SSH alias (`modules/home/mac/ssh.nix`) at
+      dev-01's tailnet address, then remove the temporary ufw rule on dev-01
+      that still allows public port 22 from the home IP, and the
+      `allow-ssh` and `allow-mosh` inbound rules of `nsg-dev-01` in Azure.
+
+- [ ] Record dev-01's firewall in the machines repo, so a rebuilt dev-01
+      keeps it. It was set up by hand on 2026-11-30: ufw denies incoming
+      except on `tailscale0`, `docker0` and `br-+` and on 41641/udp, and
+      `/etc/ufw/after.rules` and `after6.rules` add a `DOCKER-USER` rule
+      that drops new connections from `eth0` into containers.
 
 - [ ] After the deploy that moves the agent CLIs to Nix: delete the
       installers' `claude`, `codex`, `node` and `npm` in `~/.local/bin` (now
