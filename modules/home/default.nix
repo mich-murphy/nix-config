@@ -19,6 +19,8 @@
   ];
 
   home = {
+    enableNixpkgsReleaseCheck = false;
+
     shellAliases = {
       ls = "eza -la";
       cat = "bat";
