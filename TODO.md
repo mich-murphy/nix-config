@@ -21,7 +21,8 @@ Open work only.
       - `lockdown.conf` also blocks containers from Azure's metadata service
         and WireServer (DNS to 168.63.129.16 stays allowed), counts and logs
         drops, and logs container-to-host connections in its
-        `from_containers` chain, which still accepts them.
+        `from_containers` chain, which accepts them on purpose: denying them
+        by default was too strict for day-to-day work.
       - `ssh.socket` and `ssh.service` are disabled and masked; the host keys
         in `/etc/ssh` stay, because Tailscale SSH serves them and CI pins the
         ed25519 one.
@@ -30,10 +31,6 @@ Open work only.
         and Tailscale origins and reboots at 17:00 UTC when needed.
       - `/etc/sysctl.d/60-dev-01-hardening.conf` turns off sending ICMP
         redirects and accepting IPv6 redirects and source-routed packets.
-
-- [ ] Restrict `from_containers` in dev-01's `lockdown.conf` to the host
-      ports its log (`journalctl -k | grep lockdown-ctr`) shows containers
-      using, then make it reject the rest.
 
 - [ ] After the deploy that moves the agent CLIs to Nix: delete the
       installers' `claude`, `codex`, `node` and `npm` in `~/.local/bin` (now

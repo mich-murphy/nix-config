@@ -87,8 +87,7 @@ let
   moshiPhone = {
     tailnetIPv4 = "100.121.191.1";
     sshKeys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGr1yfbBFlkL0k/7Nckx1TV64QqYe5+iZnD4uDjjwwfc moshi-phone-2026-11-30a"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINsU9j768kdAttiov8LjpTcehwUql2z9EbBXZYqnZz9f moshi-phone-2026-11-30b"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINsU9j768kdAttiov8LjpTcehwUql2z9EbBXZYqnZz9f moshi-phone"
     ];
   };
 
