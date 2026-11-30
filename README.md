@@ -399,7 +399,7 @@ Notes:
 
 | Put it in | When |
 | --- | --- |
-| `environment.systemPackages` | a tool for every user of the Mac, root included, or an app bundle that must sit in `/Applications/Nix Apps` |
+| `environment.systemPackages` | a tool for every user of the Mac, root included; keep app bundles out, because nix-darwin's boot job cannot check them outside a login session and exits with an error |
 | `home.packages` | a general command-line tool used in any directory |
 | `programs.neovim.extraPackages` | only Neovim or Mason shells out to it (`go`, `python3` and, on the Macs, `nodejs` live here for Mason) |
 | Homebrew | a closed-source Mac app, or one that needs a system extension, a privileged helper, a fixed `/Applications` path or macOS permissions that reset when its signature changes; or something nixpkgs lacks |
@@ -508,12 +508,13 @@ dev-01). The laptop also runs llama-server.
 **Moshi** (`pkgs/moshi-hook`) is pinned to one release. To update it, change
 `version` and both checksums from Moshi's
 [Homebrew formula](https://github.com/rjyo/homebrew-moshi/blob/main/Formula/moshi-hook.rb).
-Hooks written into each agent name a stable path (`/Applications/Nix
-Apps/MoshiHook.app` on the Macs, `~/.local/libexec/moshi-hook` on Linux), so do
-not change it. A switch reinstalls the hooks only when `moshi-hook status`
-reports them out of date. The Macs run the service from the installed app
-bundle, never from the store, because macOS makes a store bundle that has run
-undeletable for garbage collection.
+Hooks written into each agent name a stable path (`~/Applications/Home Manager
+Apps/MoshiHook.app`, where Home Manager's `copyApps` puts it, on the Macs, and
+`~/.local/libexec/moshi-hook` on Linux), so do not change it. A switch
+reinstalls the hooks only when `moshi-hook status` reports them out of date.
+The Macs run the service from the installed app bundle, never from the store,
+because macOS makes a store bundle that has run undeletable for garbage
+collection.
 
 **llama-server** (`hosts/laptop/llama.nix`) serves local models to Pi through
 llama.cpp's router on `127.0.0.1:9931`, which `LLAMA_BASE_URL` points Pi at.
