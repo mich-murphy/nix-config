@@ -14,23 +14,4 @@ final: prev: {
         ./patches/jankyborders/attached-sheets.patch
       ];
     });
-
-  mole-cleaner =
-    assert final.lib.assertMsg (prev.mole-cleaner.version == "1.58.0") ''
-      overlays/modifications.nix: nixpkgs now has mole-cleaner ${prev.mole-cleaner.version}.
-      Delete the entry if that is 1.72.0 or later; otherwise update the version
-      asserted here.
-    '';
-    prev.mole-cleaner.overrideAttrs (
-      finalAttrs: _: {
-        version = "1.72.0";
-        src = final.fetchFromGitHub {
-          owner = "tw93";
-          repo = "Mole";
-          tag = "V${finalAttrs.version}";
-          hash = "sha256-pNRp7GnjfqEWyiEmHqHagzJagzZDpU/6oeLHc6wWiB8=";
-        };
-        vendorHash = "sha256-OQ7QTSuulopAS+2Jet2roZVGPMXgJUav73du+MJlt6o=";
-      }
-    );
 }
