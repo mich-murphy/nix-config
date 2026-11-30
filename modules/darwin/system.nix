@@ -86,7 +86,10 @@ let
 
   moshiPhone = {
     tailnetIPv4 = "100.121.191.1";
-    sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM9WH/bCZ+uyjIpd/Z2Dx+fs+/RunKTy9aNEHuQRfYGD moshi-phone";
+    sshKeys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGr1yfbBFlkL0k/7Nckx1TV64QqYe5+iZnD4uDjjwwfc moshi-phone-2026-11-30a"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINsU9j768kdAttiov8LjpTcehwUql2z9EbBXZYqnZz9f moshi-phone-2026-11-30b"
+    ];
   };
 
   hotCornerDisabled = 1;
@@ -134,10 +137,19 @@ in
       AuthorizedKeysFile none
       AllowUsers ${user}@${moshiPhone.tailnetIPv4}
       AllowAgentForwarding no
+      AuthenticationMethods publickey
+      PermitRootLogin no
+      X11Forwarding no
+      PermitTunnel no
+      MaxAuthTries 3
+      LoginGraceTime 20
+      LogLevel VERBOSE
     '';
   };
 
-  users.users.${user}.openssh.authorizedKeys.keys = [ moshiPhone.sshKey ];
+  users.users.${user}.openssh.authorizedKeys.keys = map (
+    key: ''from="${moshiPhone.tailnetIPv4}",restrict,pty,port-forwarding ${key}''
+  ) moshiPhone.sshKeys;
 
   system = {
     activationScripts = {
