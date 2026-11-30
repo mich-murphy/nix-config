@@ -1,7 +1,6 @@
 { lib, pkgs, ... }:
 let
   onePasswordPublicKeys = {
-    dev-01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPKulgPiyvlyoTEC9rfhFoIofPPxiFvU5UrGndDA85L3 dev-01";
     docker-host = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIH1TgAtlovn+B5ojfw7JRFDi8UxcTkHym30wEg6jekF docker-host";
     github = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHvs4jPIjoGP3YZJfJrk5+RFD50SCEQKSXvo5q7SYxQS GitHub - mich-murphy";
     github_bc = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILeCwvXQKiDs6E4/uJdk8rnT2fbSZTP5bpx/nqyCrIVV GitHub - BusinessCraft";
@@ -23,9 +22,8 @@ in
     enableDefaultConfig = false;
     settings = {
       "dev-01" = {
-        HostName = "bsncraft-dev-01.australiaeast.cloudapp.azure.com";
+        HostName = "100.68.2.17";
         User = "dev";
-        IdentityFile = "~/.ssh/dev-01.pub";
         ControlMaster = "auto";
         ControlPath = "~/.ssh/cm-%C";
         ControlPersist = "5m";

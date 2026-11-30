@@ -113,7 +113,6 @@ Needed once on a new machine, in this order:
    | --- | --- | --- |
    | `GitHub - mich-murphy` | `github.pub` | github.com (personal account) |
    | `GitHub - BusinessCraft` | `github_bc.pub` | Git inside `~/businesscraft/` (work account) |
-   | `dev-01` | `dev-01.pub` | the `dev-01` host |
    | `docker-host` | `docker-host.pub` | `docker-host` on the tailnet |
    | `truenas` | `truenas.pub` | `truenas`, reached through `docker-host` |
 
@@ -164,9 +163,10 @@ checked from the Mac.
 On dev-01:
 
 1. Install Nix (assumed: Determinate, the same as on the Mac) and enable flakes.
-2. Have the `dev` user with `/home/dev` and SSH access from the Mac with the
-   `dev-01` 1Password key (the Mac's `dev-01` SSH alias names that user and
-   key).
+2. Have the `dev` user with `/home/dev`, and Tailscale with Tailscale SSH on
+   (`tailscale set --ssh`). The Mac's `dev-01` SSH alias connects to dev-01's
+   tailnet address as `dev` and offers no key: the tailnet policy decides who
+   may log in. dev-01 accepts no SSH from the internet.
 3. Clone the same skills and Neovim repositories to `~/dev/skills` and
    `~/.config/nvim` (they need GitHub access from the VM).
 4. Create `~/.gitconfig-work`, the work identity that `hosts/dev-01/home.nix`

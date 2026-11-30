@@ -6,16 +6,17 @@ Open work only.
 
 ## dev-01
 
-- [ ] Point the Mac's `dev-01` SSH alias (`modules/home/mac/ssh.nix`) at
-      dev-01's tailnet address, then remove the temporary ufw rule on dev-01
-      that still allows public port 22 from the home IP, and the
-      `allow-ssh` and `allow-mosh` inbound rules of `nsg-dev-01` in Azure.
-
 - [ ] Record dev-01's firewall in the machines repo, so a rebuilt dev-01
-      keeps it. It was set up by hand on 2026-11-30: ufw denies incoming
-      except on `tailscale0`, `docker0` and `br-+` and on 41641/udp, and
-      `/etc/ufw/after.rules` and `after6.rules` add a `DOCKER-USER` rule
-      that drops new connections from `eth0` into containers.
+      keeps it. It was set up by hand on 2026-11-30, with ufw removed:
+      `/etc/nftables/lockdown.conf` (table `inet lockdown`) drops incoming
+      traffic except on `lo`, `tailscale0`, `docker0` and `br-*`, 41641/udp
+      and DHCP, and drops new connections from `eth0` into containers.
+      `/etc/nftables.conf` recreates only its own tables instead of
+      `flush ruleset`, and the drop-in
+      `nftables.service.d/10-own-tables-only.conf` makes stopping the service
+      delete only those tables, so Docker's, Tailscale's and fail2ban's rules
+      survive a reload or restart. dev-01's `~/.ssh/authorized_keys` is empty.
+      The `allow-ssh` and `allow-mosh` NSG rules are removed.
 
 - [ ] After the deploy that moves the agent CLIs to Nix: delete the
       installers' `claude`, `codex`, `node` and `npm` in `~/.local/bin` (now
