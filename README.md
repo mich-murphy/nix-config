@@ -26,7 +26,7 @@ modules/home/            Home Manager modules shared by every host
 pkgs/<name>/             packages nixpkgs lacks (moshi-hook, plannotator-tui), added by overlays/additions.nix
 overlays/                applied to every package set, so modules use pkgs.<name>
 ├── additions.nix        packages from pkgs/
-├── modifications.nix    local fixes to nixpkgs packages (JankyBorders patches, Mole bump)
+├── modifications.nix    local fixes to nixpkgs packages (JankyBorders patches)
 └── patches/<package>/   patch files the overlays apply
 config/                  raw application files, linked or read by the modules
 prek.toml                commit hooks

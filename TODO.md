@@ -89,9 +89,9 @@ any that are behind, then move the date on a month.
       latest release's commit
       (`gh api repos/<owner>/<repo>/commits/<tag> -q .sha`) and update the
       SHA and the version comment together.
-- [ ] Flake inputs (`flake.lock`, last updated 2026-11-23): run
+- [ ] Flake inputs (`flake.lock`, last updated 2026-11-30): run
       `nix flake update` on its own stack layer and let CI build every host.
-- [ ] Moshi (`pkgs/moshi-hook`, 0.4.62): compare with Moshi's
+- [ ] Moshi (`pkgs/moshi-hook`, 0.4.68): compare with Moshi's
       [Homebrew formula](https://github.com/rjyo/homebrew-moshi/blob/main/Formula/moshi-hook.rb).
       The README's Services section says how to update it.
 - [ ] plannotator-tui (`pkgs/plannotator-tui`, 0.10.0): compare with its

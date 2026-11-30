@@ -6,15 +6,15 @@
   testers,
 }:
 let
-  version = "0.4.62";
+  version = "0.4.68";
   sources = {
     aarch64-darwin = {
       url = "https://cdn.getmoshi.app/hook/v${version}/moshi-hook-app_Darwin_arm64.tar.gz";
-      hash = "sha256-fpIh/kjmOT8LiQQFMgFlLJhUZqqhCjEF78ptX5X+oCM=";
+      hash = "sha256-gRedJRvEeURzudDlYFLF5xpYZFlVkQqE/VosIa/6EBo=";
     };
     x86_64-linux = {
       url = "https://cdn.getmoshi.app/hook/v${version}/moshi-hook_Linux_x86_64.tar.gz";
-      hash = "sha256-BugdkSdcXMIVzanbdveLPDE8QNhmnpEKEWmP6p2EHNg=";
+      hash = "sha256-bBV9LANQhc5Xhvs8YkIgYtNPyp6kkaq0LsSDpAoArMY=";
     };
   };
   system = stdenvNoCC.hostPlatform.system;
