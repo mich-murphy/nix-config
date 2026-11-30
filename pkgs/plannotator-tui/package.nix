@@ -3,9 +3,8 @@
   stdenv,
   rustPlatform,
   fetchFromGitHub,
-  pkg-config,
-  oniguruma,
   git,
+  ps,
   testers,
 }:
 let
@@ -26,25 +25,22 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "plannotator-tui";
-  version = "0.10.0";
+  version = "0.13.1";
 
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "plannotator-tui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-I5Gc/YdpybsWvgYNELKLSRGszFJBiyg4C/MKAAQ8CPo=";
+    hash = "sha256-ezaHLRfZqbOSlXk8Eq6stki5r4EeKXwG4l+cis5BHw8=";
   };
 
   cargoPatches = [
     ../../overlays/patches/plannotator-tui/colour-roles.patch
-    ../../overlays/patches/plannotator-tui/code-highlighting.patch
     ../../overlays/patches/plannotator-tui/mermaid-diagrams.patch
     ../../overlays/patches/plannotator-tui/border-role.patch
   ];
 
-  patches = [ ../../overlays/patches/plannotator-tui/test-races.patch ];
-
-  cargoHash = "sha256-HnLPY+d461tdm3pwYhgYx9AUUE+sKsVarLry6bYi/Ss=";
+  cargoHash = "sha256-jRzsDOO2LiEaJyAOD0QysBb5ThgTKsRXIgLjTjwuSzs=";
 
   cargoBuildFlags = [
     "-p"
@@ -55,15 +51,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "plannotator-tui"
   ];
 
-  nativeBuildInputs = [ pkg-config ];
-  buildInputs = [ oniguruma ];
-
   preBuild = ''
     export LIBGIT2_NO_VENDOR=0
     unset LIBSQLITE3_SYS_USE_PKG_CONFIG
   '';
 
-  nativeCheckInputs = [ git ];
+  nativeCheckInputs = [
+    git
+    ps
+  ];
   preCheck = ''
     export HOME=$TMPDIR
   '';

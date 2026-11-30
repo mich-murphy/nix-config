@@ -462,22 +462,23 @@ Once upstream has all three fixes, delete the `jankyborders` entry in
 
 `pkgs/plannotator-tui/package.nix` builds plannotator-tui, the review pane of
 Herdr's Annotate plugin, with patches in `overlays/patches/plannotator-tui/`.
-None of the first four is submitted upstream. Each patch is one `git format-patch` commit, and
-they apply in this order on top of upstream's `v0.10.0` tag:
+None is submitted upstream. Each patch is one `git format-patch` commit, and they apply in
+this order on top of upstream's `v0.13.1` tag:
 
 | Patch | Adds |
 | --- | --- |
-| `colour-roles.patch` | `[colors]` roles for inline code, code blocks, links and quotes, which upstream hardcodes |
-| `code-highlighting.patch` | syntax highlighting of fenced code with the TextMate theme `[ui] code_theme` names; unset, nothing is highlighted |
+| `colour-roles.patch` | `[colors] code-block`, `link` and `quote` roles; upstream hardcodes links and quotes, and colours code blocks with its inline `code` role |
 | `mermaid-diagrams.patch` | fenced `mermaid` blocks drawn as text by [boxmaid](https://crates.io/crates/boxmaid), pinned to `=0.1.1`; `[ui] mermaid = false` turns it off, and a diagram boxmaid cannot draw shows its source |
-| `border-role.patch` | a `[colors] border` role for table borders, unfocused note bubbles and the file-tree divider, which upstream draws in a fixed dark gray |
-| `test-races.patch` | upstream's unreleased a059de2, trimmed to files present at `v0.10.0`: fixes "Text file busy" and other test races; drop it on the next release |
+| `border-role.patch` | a `[colors] border` role for table borders, unfocused note bubbles and unlit dividers, which upstream draws in a fixed dark gray |
 
-The first four are `cargoPatches`, not `patches`: two change `Cargo.lock`, and
-the vendored dependencies are fetched after the patches apply. A change to a
-patch's `Cargo.lock` hunk therefore changes `cargoHash` too.
+Upstream colours fenced code itself, with its `[colors] code-*` roles, so there is
+no highlighting patch and no `[ui] code_theme`.
 
-To move to a new release (`v0.11.0` stands for it), apply the patches to the
+The patches are `cargoPatches`, not `patches`: `mermaid-diagrams.patch` changes
+`Cargo.lock`, and the vendored dependencies are fetched after the patches apply.
+A change to its `Cargo.lock` hunk therefore changes `cargoHash` too.
+
+To move to a new release (`v0.14.0` stands for it), apply the patches to the
 new tag, resolve the conflicts, export them again, then update `version`,
 `hash` and `cargoHash` together (build once with `lib.fakeHash` for each hash
 and copy the one Nix reports):
@@ -485,13 +486,12 @@ and copy the one Nix reports):
 ```sh
 patches=~/dev/nix-config/overlays/patches/plannotator-tui
 git clone https://github.com/plannotator/plannotator-tui && cd plannotator-tui
-git switch -c local-fixes v0.11.0
-for p in colour-roles code-highlighting mermaid-diagrams border-role; do
+git switch -c local-fixes v0.14.0
+for p in colour-roles mermaid-diagrams border-role; do
   git am -3 "$patches/$p.patch"   # on conflict: fix, git add, git am --continue
 done
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
-git format-patch -1 HEAD~3 --stdout --no-signature > "$patches/colour-roles.patch"
-git format-patch -1 HEAD~2 --stdout --no-signature > "$patches/code-highlighting.patch"
+git format-patch -1 HEAD~2 --stdout --no-signature > "$patches/colour-roles.patch"
 git format-patch -1 HEAD~1 --stdout --no-signature > "$patches/mermaid-diagrams.patch"
 git format-patch -1 HEAD --stdout --no-signature > "$patches/border-role.patch"
 nix build ~/dev/nix-config#plannotator-tui
