@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  osConfig,
   pkgs,
   ...
 }:
@@ -21,7 +20,7 @@ let
   exe = lib.getExe pkgs.moshi-hook;
   hookPath =
     if isDarwin then
-      "/Applications/Nix Apps/MoshiHook.app/Contents/MacOS/moshi-hook"
+      "${config.home.homeDirectory}/${config.targets.darwin.copyApps.directory}/MoshiHook.app/Contents/MacOS/moshi-hook"
     else
       "${config.home.homeDirectory}/.local/libexec/moshi-hook";
   targets = [
@@ -83,14 +82,16 @@ let
 in
 {
   assertions = lib.optional isDarwin {
-    assertion = builtins.elem pkgs.moshi-hook.app osConfig.environment.systemPackages;
-    message = "moshi.nix: hooks name the app bundle that nix-darwin installs from pkgs.moshi-hook.app, which is missing from environment.systemPackages";
+    assertion = config.targets.darwin.copyApps.enable;
+    message = "moshi.nix: the service and the hooks run MoshiHook.app from the directory Home Manager's copyApps fills, so targets.darwin.copyApps.enable must stay on";
   };
 
-  home.packages = map wrapper [
-    "moshi-hook"
-    "moshi"
-  ];
+  home.packages =
+    map wrapper [
+      "moshi-hook"
+      "moshi"
+    ]
+    ++ lib.optional isDarwin pkgs.moshi-hook.app;
 
   launchd.agents.moshi-hook = lib.mkIf isDarwin {
     enable = true;

@@ -7,7 +7,6 @@
     pkgs.mosh
     pkgs.nmap
     pkgs.gnused
-    pkgs.moshi-hook.app
     pkgs.mas
   ];
 
