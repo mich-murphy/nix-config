@@ -17,6 +17,23 @@ Open work only.
       delete only those tables, so Docker's, Tailscale's and fail2ban's rules
       survive a reload or restart. dev-01's `~/.ssh/authorized_keys` is empty.
       The `allow-ssh` and `allow-mosh` NSG rules are removed.
+      Added the same day after a security review, and checked across a reboot:
+      - `lockdown.conf` also blocks containers from Azure's metadata service
+        and WireServer (DNS to 168.63.129.16 stays allowed), counts and logs
+        drops, and logs container-to-host connections in its
+        `from_containers` chain, which still accepts them.
+      - `ssh.socket` and `ssh.service` are disabled and masked; the host keys
+        in `/etc/ssh` stay, because Tailscale SSH serves them and CI pins the
+        ed25519 one.
+      - `/etc/docker/daemon.json` publishes ports on 127.0.0.1 by default.
+      - `/etc/apt/apt.conf.d/52dev-01-unattended-upgrades` adds the Docker
+        and Tailscale origins and reboots at 17:00 UTC when needed.
+      - `/etc/sysctl.d/60-dev-01-hardening.conf` turns off sending ICMP
+        redirects and accepting IPv6 redirects and source-routed packets.
+
+- [ ] Restrict `from_containers` in dev-01's `lockdown.conf` to the host
+      ports its log (`journalctl -k | grep lockdown-ctr`) shows containers
+      using, then make it reject the rest.
 
 - [ ] After the deploy that moves the agent CLIs to Nix: delete the
       installers' `claude`, `codex`, `node` and `npm` in `~/.local/bin` (now
