@@ -165,7 +165,7 @@ in
 
   programs.pi-coding-agent = {
     enable = true;
-    package = agentPkgs.pi;
+    package = pkgs.pi;
     extraPackages = [ pkgs.nodejs ];
     mutableSettings = true;
     settings = {
@@ -196,19 +196,4 @@ in
     };
   };
 
-  home.activation.piSubagentsSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    lib.hm.generators.mkImpureConfigMerger {
-      inherit pkgs;
-      format = "json";
-      empty = "{}";
-      path = "${config.programs.pi-coding-agent.configDir}/subagents.json";
-      staticSettings = (pkgs.formats.json { }).generate "pi-subagents.json" {
-        defaultMaxTurns = 25;
-        maxConcurrent = 3;
-        unconsumedSessionRetentionMinutes = 120;
-        wrapUpTurns = 5;
-      };
-      jqOperation = "$dynamic * $static";
-    }
-  );
 }

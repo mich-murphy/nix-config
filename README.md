@@ -460,6 +460,43 @@ nix build ~/dev/nix-config#jankyborders
 Once upstream has all three fixes, delete the `jankyborders` entry in
 `overlays/modifications.nix` and `overlays/patches/jankyborders`.
 
+The `pi` entry in `overlays/modifications.nix` overrides llm-agents.nix's Pi
+with two patches in `overlays/patches/pi/`, and `modules/home/agents.nix`
+installs that `pkgs.pi`. llm-agents.nix builds Pi from the npm package's
+compiled `dist/`, not from source, so the patches change `dist/*.js` and
+`docs/` of `@earendil-works/pi-coding-agent` 1.7.0. Each is one
+`git format-patch` commit, applied in this order:
+
+| Patch | Fixes |
+| --- | --- |
+| `oauth-expiry.patch` | `pi auth check --no-refresh` reports an expired OAuth access token as `not_ready` (exit 1, reason `oauth_token_expired`) instead of `ready`; a port of [zhiwuyazhe-fjr/pi@76acc1f](https://github.com/zhiwuyazhe-fjr/pi/commit/76acc1f4012f8889a85da17217f3079ab4c7807f), proposed for [issue 12588](https://github.com/earendil-works/pi/issues/12588) |
+| `codemode-discovery.patch` | the `codemode` tool declaration gives the result shapes of `ALL_TOOLS`, `searchTools()` and `describeTool()` on its discovery line; our own patch, not submitted upstream |
+
+Pi builds locally, which takes about a minute. When an llm-agents.nix update
+bumps Pi, evaluation stops at the version assertion. Delete the patches the
+new release fixes, then refresh the rest against the new npm package
+(`1.8.0` stands for the new version):
+
+```sh
+patches=~/dev/nix-config/overlays/patches/pi
+mkdir pi-dist && cd pi-dist
+npm pack @earendil-works/pi-coding-agent@1.8.0
+tar -xzf earendil-works-pi-coding-agent-1.8.0.tgz && cd package
+git init -q && git add -A && git commit -qm base
+for p in oauth-expiry codemode-discovery; do
+  git am -3 "$patches/$p.patch"   # on conflict: fix, git add, git am --continue
+done
+git format-patch -1 HEAD~1 --stdout --no-signature > "$patches/oauth-expiry.patch"
+git format-patch -1 HEAD --stdout --no-signature > "$patches/codemode-discovery.patch"
+nix build ~/dev/nix-config#pi
+```
+
+`AGENTS.md` reminds agents to check both patches on 2026-12-08.
+
+Once a release has both fixes, delete the `pi` entry in
+`overlays/modifications.nix` and `overlays/patches/pi`, and set
+`programs.pi-coding-agent.package` back to `agentPkgs.pi`.
+
 `pkgs/plannotator-tui/package.nix` builds plannotator-tui, the review pane of
 Herdr's Annotate plugin, with patches in `overlays/patches/plannotator-tui/`.
 None is submitted upstream. Each patch is one `git format-patch` commit, and they apply in

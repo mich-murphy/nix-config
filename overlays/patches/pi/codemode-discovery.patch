@@ -1,0 +1,27 @@
+From 980b95ec9c9bcef58e6339b54d66bf41541b9242 Mon Sep 17 00:00:00 2001
+From: mich-murphy <github@elmurphy.com>
+Date: Tue, 1 Dec 2026 21:14:25 +1100
+Subject: [PATCH] fix(coding-agent): give codemode discovery result shapes in
+ the tool declaration
+
+Local patch, not upstream. The declaration named ALL_TOOLS, searchTools()
+and describeTool() without their result shapes, so models filtered
+ALL_TOOLS as strings and read describeTool(name).description. One line of
+dist/extensions/codemode/tool.js in @earendil-works/pi-coding-agent 1.7.0.
+---
+ dist/extensions/codemode/tool.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/dist/extensions/codemode/tool.js b/dist/extensions/codemode/tool.js
+index 3b2f955..44db7cb 100644
+--- a/dist/extensions/codemode/tool.js
++++ b/dist/extensions/codemode/tool.js
+@@ -55,7 +55,7 @@ function describeGlobals(models) {
+         "Globals:",
+         "- `text(value)`, `image(dataUrlOrImageBlock)`, `console.log(...)`, and top-level `return` add output; `exit()` ends the script. With several text items, each starts with a `==> text N/M <==` line, and `console` lines follow the other output in one `<console_output>` block. `image()` also saves the image to a temp file and the result names its path.",
+         "- `store(key, value)` and `load(key)` keep JSON values across codemode calls.",
+-        "- `ALL_TOOLS`, `await searchTools(query, { limit?, namespace? })`, `await describeTool(name)`, `await describeNamespace(name)`: find unlisted tools, such as MCP tools.",
++        "- `ALL_TOOLS` (`{ name, description }[]`), `await searchTools(query, { limit?, namespace? })` (same shape), `await describeTool(name)` (declaration `string | undefined`), `await describeNamespace(name)`: find unlisted tools, such as MCP tools.",
+     ];
+     if (models) {
+         lines.push(`- \`models\`: classifiers and image generation. Read ${CODEMODE_DOCS_PATH} first.`);

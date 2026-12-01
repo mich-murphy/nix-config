@@ -1,4 +1,23 @@
+{ llm-agents }:
 final: prev: {
+  pi =
+    let
+      upstream = llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
+    in
+    assert final.lib.assertMsg (upstream.version == "1.7.0") ''
+      overlays/modifications.nix: llm-agents.nix now has Pi ${upstream.version},
+      and the patches were written for 1.7.0. Drop each patch the new release
+      fixes (expired OAuth in `auth check --no-refresh`, codemode discovery
+      shapes), refresh the rest and update the version here (README.md,
+      Patched packages).
+    '';
+    upstream.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        ./patches/pi/oauth-expiry.patch
+        ./patches/pi/codemode-discovery.patch
+      ];
+    });
+
   jankyborders =
     assert final.lib.assertMsg (prev.jankyborders.version == "1.9.0") ''
       overlays/modifications.nix: nixpkgs now has JankyBorders ${prev.jankyborders.version},

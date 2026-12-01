@@ -1,0 +1,3 @@
+# nix-config agent notes
+
+- On or after 2026-12-08, check whether each patch in `overlays/patches/pi/` is still needed. `oauth-expiry.patch` is needed until a Pi release fixes [issue 12588](https://github.com/earendil-works/pi/issues/12588) and llm-agents.nix ships that release. `codemode-discovery.patch` is our own change and is needed until Pi's `describeGlobals` in `packages/coding-agent/src/extensions/codemode/tool.ts` gives the result shapes of `ALL_TOOLS` and `describeTool()`. Remove each patch that is no longer needed, as described in README.md, Patched packages. Once both are gone, delete this note too; if it is the last note, delete this file.

@@ -176,12 +176,16 @@
       };
     in
     {
-      overlays = import ./overlays { inherit lib; };
+      overlays = import ./overlays {
+        inherit lib;
+        inherit (inputs) llm-agents;
+      };
 
       packages = forAllSystems (
         system:
         {
           inherit (pkgsFor.${system})
+            pi
             moshi-hook
             plannotator-tui
             herdr-plugin-annotate
