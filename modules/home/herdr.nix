@@ -25,7 +25,10 @@ let
       2
     ];
   plannotatorTuiConfig = (pkgs.formats.toml { }).generate "plannotator-tui-config.toml" {
-    ui.theme = "dark";
+    ui = {
+      theme = "dark";
+      doc_width = 0;
+    };
     colors = {
       accent = piColors.accent;
       heading = piColors.mdHeading;
