@@ -1,0 +1,75 @@
+From 2c6403a05f7fe264a643c266ab8de2d8ca9e7f81 Mon Sep 17 00:00:00 2001
+From: mich-murphy <github@elmurphy.com>
+Date: Tue, 1 Dec 2026 18:36:19 +1100
+Subject: [PATCH] fix(coding-agent): report expired OAuth tokens in no-refresh
+ auth checks
+
+Port of zhiwuyazhe-fjr/pi@76acc1f4012f8889a85da17217f3079ab4c7807f,
+proposed for earendil-works/pi#12588 and not yet merged, to the compiled
+dist/ of the @earendil-works/pi-coding-agent 1.7.0 npm package that
+llm-agents.nix builds. Only the TypeScript annotations are dropped.
+---
+ dist/cli/auth-check.js | 11 +++++++++--
+ dist/main.js           |  5 +++--
+ docs/cli.md            |  2 +-
+ 3 files changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/dist/cli/auth-check.js b/dist/cli/auth-check.js
+index 955b8f4..f21cdd7 100644
+--- a/dist/cli/auth-check.js
++++ b/dist/cli/auth-check.js
+@@ -2,7 +2,7 @@ import { resolveCliModel } from "../core/model-resolver.js";
+ import { ModelRuntime } from "../core/model-runtime.js";
+ import { InMemoryCodingAgentModelsStore } from "../core/models-store.js";
+ import { AuthCommandError, getAuthCredential, validateAuthCommandArgs } from "./auth-command.js";
+-export async function checkProviderAuth(args, modelRuntime, options = { refresh: false }) {
++export async function checkProviderAuth(args, modelRuntime, readOnlyCredentials) {
+     const { provider: cliProvider, model: cliModel } = validateAuthCommandArgs(args, "check");
+     let provider = cliProvider;
+     if (cliModel) {
+@@ -24,7 +24,14 @@ export async function checkProviderAuth(args, modelRuntime, options = { refresh:
+         const auth = await modelRuntime.checkAuth(provider);
+         if (!auth)
+             return { status: "not_ready", provider, reason: "credentials_not_configured" };
+-        if (options.refresh && !(await modelRuntime.getAuth(provider))) {
++        if (readOnlyCredentials && auth.type === "oauth") {
++            const stored = await readOnlyCredentials.read(provider);
++            if (stored?.type !== "oauth")
++                return { status: "not_ready", provider, reason: "credentials_not_configured" };
++            if (stored.expires <= Date.now())
++                return { status: "not_ready", provider, reason: "oauth_token_expired" };
++        }
++        else if (!readOnlyCredentials && !(await modelRuntime.getAuth(provider))) {
+             return { status: "not_ready", provider, reason: "credentials_not_configured" };
+         }
+         return { status: "ready", provider, authType: auth.type };
+diff --git a/dist/main.js b/dist/main.js
+index b27805a..5c19bbc 100644
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -176,9 +176,10 @@ async function runAuthCommand(args) {
+         let result;
+         let credential;
+         try {
+-            const credentials = command.noRefresh ? new ReadOnlyAuthStorage() : AuthStorage.create();
++            const readOnlyCredentials = command.noRefresh ? new ReadOnlyAuthStorage() : undefined;
++            const credentials = readOnlyCredentials ?? AuthStorage.create();
+             const modelRuntime = await createAuthCheckModelRuntime(credentials);
+-            result = await checkProviderAuth(parsed, modelRuntime, { refresh: !command.noRefresh });
++            result = await checkProviderAuth(parsed, modelRuntime, readOnlyCredentials);
+             if (command.credentials && result.status === "ready") {
+                 credential = await getProviderCredential(result.provider, modelRuntime, credentials, {
+                     refresh: !command.noRefresh,
+diff --git a/docs/cli.md b/docs/cli.md
+index 8308d78..a7f7cdc 100644
+--- a/docs/cli.md
++++ b/docs/cli.md
+@@ -335,7 +335,7 @@ ## Credential commands
+ | `--model <model>` | All | Resolve credentials from a model; may be combined with `--provider` |
+ | `--json` | `auth check` | Write the structured result as JSON |
+ | `--credentials` | `auth check` | Emit the resolved credential when ready |
+-| `--no-refresh` | `auth check` | Do not refresh expired OAuth credentials; refresh is the default |
++| `--no-refresh` | `auth check` | Skip the default OAuth refresh. An expired access token reports `not_ready` (exit `1`) with JSON reason `oauth_token_expired`. |
+ | `--min-expiry <duration>` | `print-bearer-token` | Require remaining token lifetime using `ms`, `s`, `m`, or `h`, such as `30m` |
+ 
+ Credential-printing commands write secrets to stdout.
