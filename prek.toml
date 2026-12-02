@@ -4,12 +4,6 @@ default_install_hook_types = ["pre-commit"]
 [[repos]]
 repo = "builtin"
 hooks = [
-  { id = "check-added-large-files" },
-  { id = "check-case-conflict" },
-  { id = "check-json" },
-  { id = "check-toml" },
-  { id = "check-yaml" },
-  { id = "detect-private-key" },
   { id = "end-of-file-fixer" },
   { id = "mixed-line-ending", args = ["--fix=lf"] },
   # A patch's blank context lines are a single space; stripping it breaks the patch.
@@ -20,12 +14,36 @@ hooks = [
 repo = "local"
 hooks = [
   {
+    id = "nix-format",
+    name = "nix format",
+    language = "system",
+    entry = "nix fmt --",
+    types = ["nix"],
+    require_serial = true,
+  },
+  {
     id = "markdownlint",
     name = "markdownlint",
     language = "system",
-    entry = "nix shell --inputs-from . nixpkgs#markdownlint-cli2 --command markdownlint-cli2 --config config/markdownlint-cli2.yaml",
+    entry = "nix shell --inputs-from . nixpkgs#markdownlint-cli2 --command markdownlint-cli2 --fix --config config/markdownlint-cli2.yaml",
     types = ["markdown"],
   },
+]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-added-large-files" },
+  { id = "check-case-conflict" },
+  { id = "check-json" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "detect-private-key" },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
   {
     id = "no-comments",
     name = "no comments (ast-grep)",
@@ -54,14 +72,6 @@ hooks = [
     language = "system",
     entry = "nix shell --inputs-from . nixpkgs#zizmor --command zizmor --offline",
     files = '^\.github/workflows/.*\.ya?ml$',
-  },
-  {
-    id = "nix-format",
-    name = "nix format",
-    language = "system",
-    entry = "nix fmt -- --fail-on-change",
-    types = ["nix"],
-    require_serial = true,
   },
   {
     id = "nix-lint",
