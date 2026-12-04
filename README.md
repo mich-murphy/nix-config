@@ -573,6 +573,20 @@ fetch qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf Qwen3.6-35B-A3B-MTP-GGUF/r
 fetch qwen3.6-35b-a3b/mmproj-F16.gguf Qwen3.6-35B-A3B-MTP-GGUF/resolve/main/mmproj-F16.gguf
 ```
 
+For `qwen3.8-flash-next`, fetch both shards of the
+[ISTA-DASLab IQ3_XXS quant](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF)
+(75.8 GB total). llama.cpp opens the first shard and reads n-gram rows from
+the second on demand. The preset starts with 32K context, text only, no draft.
+
+```sh
+base=https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/ed59f92082b1e93c0e96d60a8b11aab089b52f09/IQ3_XXS
+for shard in 00001 00002; do
+  file=Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-$shard-of-00002.gguf
+  curl -fL --retry 3 --create-dirs -C - -o ~/models/qwen3.8-flash-next/$file "$base/$file"
+done
+curl -fsS 'http://127.0.0.1:9931/models?reload=1' >/dev/null
+```
+
 ## Remote Docker builds on dev-01
 
 `hosts/dev-01/namespace.nix` adds `ns-buildx`, which runs
