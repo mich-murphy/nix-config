@@ -4,9 +4,9 @@ final: prev: {
     let
       upstream = llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
     in
-    assert final.lib.assertMsg (upstream.version == "1.7.0") ''
+    assert final.lib.assertMsg (upstream.version == "1.8.0") ''
       overlays/modifications.nix: llm-agents.nix now has Pi ${upstream.version},
-      and the patches were written for 1.7.0. Drop each patch the new release
+      and the patches were written for 1.8.0. Drop each patch the new release
       fixes (expired OAuth in `auth check --no-refresh`, codemode discovery
       shapes), refresh the rest and update the version here (README.md,
       Patched packages).

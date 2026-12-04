@@ -464,7 +464,7 @@ The `pi` entry in `overlays/modifications.nix` overrides llm-agents.nix's Pi
 with two patches in `overlays/patches/pi/`, and `modules/home/agents.nix`
 installs that `pkgs.pi`. llm-agents.nix builds Pi from the npm package's
 compiled `dist/`, not from source, so the patches change `dist/*.js` and
-`docs/` of `@earendil-works/pi-coding-agent` 1.7.0. Each is one
+`docs/` of `@earendil-works/pi-coding-agent` 1.8.0. Each is one
 `git format-patch` commit, applied in this order:
 
 | Patch | Fixes |
@@ -475,13 +475,13 @@ compiled `dist/`, not from source, so the patches change `dist/*.js` and
 Pi builds locally, which takes about a minute. When an llm-agents.nix update
 bumps Pi, evaluation stops at the version assertion. Delete the patches the
 new release fixes, then refresh the rest against the new npm package
-(`1.8.0` stands for the new version):
+(`1.9.0` stands for the new version):
 
 ```sh
 patches=~/dev/nix-config/overlays/patches/pi
 mkdir pi-dist && cd pi-dist
-npm pack @earendil-works/pi-coding-agent@1.8.0
-tar -xzf earendil-works-pi-coding-agent-1.8.0.tgz && cd package
+npm pack @earendil-works/pi-coding-agent@1.9.0
+tar -xzf earendil-works-pi-coding-agent-1.9.0.tgz && cd package
 git init -q && git add -A && git commit -qm base
 for p in oauth-expiry codemode-discovery; do
   git am -3 "$patches/$p.patch"   # on conflict: fix, git add, git am --continue
