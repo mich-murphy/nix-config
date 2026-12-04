@@ -500,7 +500,7 @@ Once a release has both fixes, delete the `pi` entry in
 `pkgs/plannotator-tui/package.nix` builds plannotator-tui, the review pane of
 Herdr's Annotate plugin, with patches in `overlays/patches/plannotator-tui/`.
 None is submitted upstream. Each patch is one `git format-patch` commit, and they apply in
-this order on top of upstream's `v0.13.1` tag:
+this order on top of upstream's `v0.18.1` tag:
 
 | Patch | Adds |
 | --- | --- |
@@ -515,7 +515,7 @@ The patches are `cargoPatches`, not `patches`: `mermaid-diagrams.patch` changes
 `Cargo.lock`, and the vendored dependencies are fetched after the patches apply.
 A change to its `Cargo.lock` hunk therefore changes `cargoHash` too.
 
-To move to a new release (`v0.14.0` stands for it), apply the patches to the
+To move to a new release (`v0.19.0` stands for it), apply the patches to the
 new tag, resolve the conflicts, export them again, then update `version`,
 `hash` and `cargoHash` together (build once with `lib.fakeHash` for each hash
 and copy the one Nix reports):
@@ -523,7 +523,7 @@ and copy the one Nix reports):
 ```sh
 patches=~/dev/nix-config/overlays/patches/plannotator-tui
 git clone https://github.com/plannotator/plannotator-tui && cd plannotator-tui
-git switch -c local-fixes v0.14.0
+git switch -c local-fixes v0.19.0
 for p in colour-roles mermaid-diagrams border-role; do
   git am -3 "$patches/$p.patch"   # on conflict: fix, git add, git am --continue
 done

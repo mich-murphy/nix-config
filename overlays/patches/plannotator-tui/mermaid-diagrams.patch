@@ -1,4 +1,4 @@
-From edecd5b939f41976a54e6c766935aeb6fa0786f2 Mon Sep 17 00:00:00 2001
+From adda8f089aebbd0a19d1bb31e1798ed935b01ea2 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:29:53 +1100
 Subject: [PATCH] feat(render): fenced mermaid blocks drawn as text with [ui]
@@ -15,16 +15,16 @@ A top-level mermaid fence is drawn by boxmaid (pinned =0.1.1) as box-drawing tex
  crates/plannotator-tui/src/config.rs    |   9 +++
  crates/plannotator-tui/src/diagram.rs   | 103 ++++++++++++++++++++++++
  crates/plannotator-tui/src/doc.rs       |   4 +-
- crates/plannotator-tui/src/layout.rs    |  45 ++++++++++-
+ crates/plannotator-tui/src/layout.rs    |  56 ++++++++++++-
  crates/plannotator-tui/src/main.rs      |   1 +
  docs/decisions.md                       |  17 ++++
  samples/diagrams.md                     |  48 +++++++++++
- 13 files changed, 292 insertions(+), 4 deletions(-)
+ 13 files changed, 301 insertions(+), 6 deletions(-)
  create mode 100644 crates/plannotator-tui/src/diagram.rs
  create mode 100644 samples/diagrams.md
 
 diff --git a/Cargo.lock b/Cargo.lock
-index 107a1f6..f5dda92 100644
+index 2a2a802..e5ca5d1 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -204,6 +204,15 @@ version = "0.2.4"
@@ -44,7 +44,7 @@ index 107a1f6..f5dda92 100644
  name = "bstr"
  version = "1.13.1"
 @@ -1622,6 +1631,7 @@ name = "plannotator-tui"
- version = "0.13.1"
+ version = "0.18.1"
  dependencies = [
   "anyhow",
 + "boxmaid",
@@ -52,10 +52,10 @@ index 107a1f6..f5dda92 100644
   "diffs-syntect",
   "diffs-two-face",
 diff --git a/README.md b/README.md
-index 5c32260..a63608b 100644
+index 87f221f..8bc3f46 100644
 --- a/README.md
 +++ b/README.md
-@@ -623,6 +623,19 @@ # ~/.config/plannotator-tui/config.toml
+@@ -665,6 +665,19 @@ # ~/.config/plannotator-tui/config.toml
  or a quote too. Top-level code also shows its language at the top right when there is
  room, and a line too long for the column continues on the next row.
  
@@ -76,7 +76,7 @@ index 5c32260..a63608b 100644
  and a narrower pane still narrows it:
  
 diff --git a/crates/plannotator-tui/Cargo.toml b/crates/plannotator-tui/Cargo.toml
-index 05b8e40..1bdbc2e 100644
+index 80e6fcd..529c0b3 100644
 --- a/crates/plannotator-tui/Cargo.toml
 +++ b/crates/plannotator-tui/Cargo.toml
 @@ -38,6 +38,9 @@ two-face = { package = "diffs-two-face", version = "0.1.0", default-features = f
@@ -90,10 +90,10 @@ index 05b8e40..1bdbc2e 100644
  [target.'cfg(unix)'.dependencies]
  # Already in the tree through crossterm; polls the terminal for a hang-up (src/hangup.rs) and
 diff --git a/crates/plannotator-tui/src/app/input.rs b/crates/plannotator-tui/src/app/input.rs
-index a4a72cc..35edafc 100644
+index bbf77cc..a98bd59 100644
 --- a/crates/plannotator-tui/src/app/input.rs
 +++ b/crates/plannotator-tui/src/app/input.rs
-@@ -722,7 +722,15 @@ pub(super) fn finish_selection(&mut self) {
+@@ -725,7 +725,15 @@ pub(super) fn finish_selection(&mut self) {
          };
          let source = &self.open.doc.source;
          let end_char = source.get(hi..).and_then(|s| s.chars().next()).map_or(1, char::len_utf8);
@@ -151,39 +151,39 @@ index 2ca8382..19bf381 100644
 +    assert!(original.contains("flowchart LR") && !original.contains('─'), "{original}");
 +}
 diff --git a/crates/plannotator-tui/src/cli.rs b/crates/plannotator-tui/src/cli.rs
-index 05c2c89..85d940e 100644
+index c8eed9d..eb63612 100644
 --- a/crates/plannotator-tui/src/cli.rs
 +++ b/crates/plannotator-tui/src/cli.rs
-@@ -637,6 +637,7 @@ pub(crate) fn with_terminal<T>(
-         crate::theme::resolve(|key| std::env::var(key).ok(), config.ui.theme, crate::theme::detect)?,
+@@ -640,6 +640,7 @@ pub(crate) fn with_terminal<T>(
          &config.colors,
      );
+     crate::doc::install(config.ui.blocks);
 +    crate::diagram::install(config.ui.mermaid);
      let mut terminal = ratatui::init();
      // From here a code review's git runs in the background, off the terminal.
      plannotator_tui_review::children::screen_taken(true);
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index fde0c94..f87afac 100644
+index 7232c7b..c73721a 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
-@@ -60,6 +60,8 @@ pub(crate) struct UiConfig {
-     /// How the notes rail starts: `when-notes`, `shown` or `hidden`. A choice made with
-     /// `toggle-notes` (`z`) is remembered and wins over it; see `notes_rail`.
-     pub(crate) notes_rail: RailStart,
+@@ -64,6 +64,8 @@ pub(crate) struct UiConfig {
+     /// `[ui.blocks]`: per kind, `split` makes each item of a list, quote or definition list,
+     /// or each row of a table, one block, `whole` keeps it one.
+     pub(crate) blocks: Blocks,
 +    /// Draw fenced `mermaid` blocks as diagrams; off shows their source as code.
 +    pub(crate) mermaid: bool,
  }
  
  impl Default for UiConfig {
-@@ -72,6 +74,7 @@ fn default() -> Self {
-             copy_on_select: true,
+@@ -77,6 +79,7 @@ fn default() -> Self {
              comment_width: 48,
              notes_rail: RailStart::default(),
+             blocks: Blocks::default(),
 +            mermaid: true,
          }
      }
  }
-@@ -512,6 +515,12 @@ fn code_block_link_and_quote_roles_are_read_and_printed_back() {
+@@ -538,6 +541,12 @@ fn code_block_link_and_quote_roles_are_read_and_printed_back() {
          assert_eq!(Config::parse(&shown).expect("reparses"), config);
      }
  
@@ -198,11 +198,11 @@ index fde0c94..f87afac 100644
          let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/diagram.rs b/crates/plannotator-tui/src/diagram.rs
 new file mode 100644
-index 0000000..cac75fe
+index 0000000..aba6fab
 --- /dev/null
 +++ b/crates/plannotator-tui/src/diagram.rs
 @@ -0,0 +1,103 @@
-+//! Fenced `mermaid` blocks drawn as box-drawing text by `boxmaid` (decision 19).
++//! Fenced `mermaid` blocks drawn as box-drawing text by `boxmaid` (decision 22).
 +//!
 +//! A diagram is drawn once, at the width its block is laid out for, and clipped like code on
 +//! a later resize. Its glyphs have no source characters, so every cell maps to the block's
@@ -249,7 +249,7 @@ index 0000000..cac75fe
 +    let style = Style::new().fg(palette().code_block);
 +    let offsets = lines.iter().map(|line| vec![Some(start); line.chars().count()]).collect();
 +    let text = Text::from(lines.into_iter().map(|line| Line::from(line).style(style)).collect::<Vec<_>>());
-+    Some(Decorated { text, offsets, hangs: Vec::new() })
++    Some(Decorated { text, offsets, hangs: Vec::new(), placed: Vec::new() })
 +}
 +
 +#[cfg(test)]
@@ -306,10 +306,10 @@ index 0000000..cac75fe
 +    }
 +}
 diff --git a/crates/plannotator-tui/src/doc.rs b/crates/plannotator-tui/src/doc.rs
-index 88d0db0..8fc2366 100644
+index 65c8332..13e9e1b 100644
 --- a/crates/plannotator-tui/src/doc.rs
 +++ b/crates/plannotator-tui/src/doc.rs
-@@ -16,6 +16,8 @@ pub(crate) enum BlockKind {
+@@ -94,6 +94,8 @@ pub(crate) enum BlockKind {
      Paragraph,
      List,
      CodeBlock,
@@ -318,7 +318,7 @@ index 88d0db0..8fc2366 100644
      BlockQuote,
      Table,
      DefinitionList,
-@@ -27,7 +29,7 @@ pub(crate) enum BlockKind {
+@@ -105,7 +107,7 @@ pub(crate) enum BlockKind {
  impl BlockKind {
      /// Code and tables keep their columns; everything else word-wraps.
      pub(crate) fn preserves_columns(self) -> bool {
@@ -328,10 +328,10 @@ index 88d0db0..8fc2366 100644
  }
  
 diff --git a/crates/plannotator-tui/src/layout.rs b/crates/plannotator-tui/src/layout.rs
-index de41a7d..f957b19 100644
+index 7d53971..ec1a465 100644
 --- a/crates/plannotator-tui/src/layout.rs
 +++ b/crates/plannotator-tui/src/layout.rs
-@@ -23,6 +23,7 @@
+@@ -24,6 +24,7 @@
  
  use crate::cjk_emphasis::{protect, strip_marks};
  use crate::decorate::{self, Decorated, RULE, Syntax};
@@ -339,7 +339,7 @@ index de41a7d..f957b19 100644
  use crate::doc::{BlockKind, Document, Opening};
  use crate::srcmap::{LineOffsets, align};
  use crate::theme::palette;
-@@ -88,6 +89,8 @@ pub(crate) struct RenderedBlock {
+@@ -89,6 +90,8 @@ pub(crate) struct RenderedBlock {
      /// Per line, per char: absolute source byte offset (cached with `text`).
      offsets: Vec<LineOffsets>,
      kind: BlockKind,
@@ -348,7 +348,7 @@ index de41a7d..f957b19 100644
      /// Per line, how its wrapped rows start; empty when nothing hangs.
      hangs: Vec<Hang>,
      /// A heading's level.
-@@ -116,7 +119,12 @@ pub(crate) struct DocLayout {
+@@ -124,7 +127,12 @@ pub(crate) struct DocLayout {
  impl RenderedBlock {
      /// Render block `index` of `doc` (the expensive part) and lay it out `width` columns wide.
      fn new(doc: &Document, index: usize, width: usize) -> Self {
@@ -362,8 +362,8 @@ index de41a7d..f957b19 100644
          block.wrap(width);
          block
      }
-@@ -144,20 +152,42 @@ fn wrap(&mut self, width: usize) {
-     }
+@@ -173,20 +181,47 @@ fn markdown(source: &str, kind: BlockKind, sibling: Option<&str>) -> Text<'stati
+     if matches!(protected, Cow::Owned(_)) { strip_marks(text) } else { text }
  }
  
 -fn render_block(doc: &Document, index: usize) -> RenderedBlock {
@@ -374,11 +374,13 @@ index de41a7d..f957b19 100644
      let base = doc.blocks.get(index).map_or(0, |b| b.range.start);
      let opening = doc.blocks.get(index).map(|b| &b.opening);
 +    let range = doc.blocks.get(index).map_or(0..0, |b| b.range.clone());
++    let joined = doc.blocks.get(index).is_some_and(|b| b.joined);
++    let top = doc.blocks.get(index).map_or(0, |b| b.top);
 +    if mermaid
 +        && kind == BlockKind::CodeBlock
 +        && let Some(Opening::Code(info)) = opening
 +        && diagram::is_mermaid(info)
-+        && let Some(Decorated { text, offsets, hangs }) = diagram::draw(source, base, width)
++        && let Some(Decorated { text, offsets, hangs, .. }) = diagram::draw(source, base, width)
 +    {
 +        return RenderedBlock {
 +            text,
@@ -387,18 +389,21 @@ index de41a7d..f957b19 100644
 +            range,
 +            hangs,
 +            heading: None,
++            joined,
++            top,
 +            code: None,
 +            nested: Vec::new(),
++            table: None,
 +            rows: Vec::new(),
 +            first_row: 0,
 +        };
 +    }
-     let protected = protect(source);
-     let styles = Styles { fences: kind != BlockKind::CodeBlock };
-     let text = own(tui_markdown::from_str_with_options(&protected, &Options::new(styles)));
-     let text = if matches!(protected, Cow::Owned(_)) { strip_marks(text) } else { text };
+     // An item of a loose list is drawn as the second item of a loose list, after an empty
+     // one whose line is then dropped: alone it may parse as a tight list of one.
+     let sibling = doc.blocks.get(index).filter(|b| b.loose).and_then(|_| loose_sibling(source));
+     let text = markdown(source, kind, sibling.as_deref());
      let plain: Vec<String> = text.lines.iter().map(ToString::to_string).collect();
-     let block = |Decorated { text, offsets, hangs }, nested| RenderedBlock {
+     let block = |Decorated { text, offsets, hangs, .. }, nested| RenderedBlock {
          text,
          offsets,
          kind,
@@ -406,8 +411,35 @@ index de41a7d..f957b19 100644
          hangs,
          heading: match opening {
              Some(Opening::Heading(level)) => Some(*level),
-@@ -317,6 +347,11 @@ fn place(&mut self) {
-         self.total_rows = row.saturating_sub(BLOCK_GAP);
+@@ -198,8 +233,8 @@ fn render_block(doc: &Document, index: usize) -> RenderedBlock {
+         },
+         nested,
+         table: None,
+-        joined: doc.blocks.get(index).is_some_and(|b| b.joined),
+-        top: doc.blocks.get(index).map_or(0, |b| b.top),
++        joined,
++        top,
+         rows: Vec::new(),
+         first_row: 0,
+     };
+@@ -314,6 +349,7 @@ fn list_items(doc: &Document, parts: Range<usize>, width: usize) -> Vec<Rendered
+                 text: text.style(style),
+                 offsets,
+                 kind: BlockKind::List,
++                range: block.range.clone(),
+                 hangs,
+                 heading: None,
+                 joined: block.joined,
+@@ -366,6 +402,7 @@ fn table_rows(doc: &Document, parts: Range<usize>, width: usize) -> Vec<Rendered
+                 text: Text::from(lines).style(style),
+                 offsets,
+                 kind: BlockKind::Table,
++                range: block.range.clone(),
+                 hangs: Vec::new(),
+                 heading: None,
+                 joined: block.joined,
+@@ -524,6 +561,11 @@ fn place(&mut self) {
+         self.total_rows = row;
      }
  
 +    /// Whether block `index` is drawn as a diagram rather than shown as text.
@@ -418,9 +450,9 @@ index de41a7d..f957b19 100644
      /// Which block owns a document row (gap rows belong to nobody).
      pub(crate) fn block_at_row(&self, row: usize) -> Option<usize> {
          let idx = self.blocks.partition_point(|b| b.first_row <= row);
-@@ -383,6 +418,12 @@ pub(crate) fn first_row_in_range(&self, block: usize, range: &Range<usize>) -> O
-     pub(crate) fn rendered_in_range(&self, source: &str, range: &Range<usize>) -> String {
-         let mut out = String::new();
+@@ -594,6 +636,12 @@ pub(crate) fn rendered_in_range(&self, source: &str, range: &Range<usize>) -> St
+         let mut last_offset: Option<usize> = None;
+         let mut top = None;
          for block in &self.blocks {
 +            // A diagram's glyphs are not its text: quote the Mermaid source under the range.
 +            if block.kind == BlockKind::Diagram {
@@ -429,10 +461,10 @@ index de41a7d..f957b19 100644
 +                continue;
 +            }
              let break_char = if block.kind.preserves_columns() { '\n' } else { ' ' };
-             let mut last_offset: Option<usize> = None;
-             let chars = block.text.lines.iter().zip(&block.offsets).flat_map(|(line, offsets)| {
+             if top != Some(block.top) {
+                 last_offset = None;
 diff --git a/crates/plannotator-tui/src/main.rs b/crates/plannotator-tui/src/main.rs
-index 239aaf1..f202c51 100644
+index 651f669..3015236 100644
 --- a/crates/plannotator-tui/src/main.rs
 +++ b/crates/plannotator-tui/src/main.rs
 @@ -8,6 +8,7 @@
@@ -444,15 +476,15 @@ index 239aaf1..f202c51 100644
  mod doc_search;
  mod editor;
 diff --git a/docs/decisions.md b/docs/decisions.md
-index 0b6bfcf..4c03c22 100644
+index f15243e..2ddf79d 100644
 --- a/docs/decisions.md
 +++ b/docs/decisions.md
-@@ -515,3 +515,20 @@ ## 18. Colour roles for code blocks, links and quotes (2026-11-30)
+@@ -645,3 +645,20 @@ ## 21. Colour roles for code blocks, links and quotes (2026-11-30)
  line colour of a top-level code block (`Styles::code` when no fences are drawn) and of
  fenced code in a list or quote (`nested::restyle`). The `code-*` grammar roles sit on the
  spans and win over it. Left unset, `code-block` follows `code`, so nothing changes.
 +
-+## 19. Mermaid drawn as text with boxmaid (2026-11-30)
++## 22. Mermaid drawn as text with boxmaid (2026-11-30)
 +
 +Local patch, not upstream. A top-level fence whose info string starts with `mermaid` is drawn
 +by `boxmaid` (pinned `=0.1.1`) as box-drawing text in the `code-block` colour, and its laid
