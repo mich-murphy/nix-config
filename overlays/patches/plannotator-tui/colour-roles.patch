@@ -1,4 +1,4 @@
-From 52101b5d88336880a2a4b0e60aa9f1a32807b0a2 Mon Sep 17 00:00:00 2001
+From 2cc090c045affbb1f85991dac0da8ac55973dbe5 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:25:56 +1100
 Subject: [PATCH] feat(theme): colour roles for code blocks, links and quotes
@@ -15,10 +15,10 @@ Links and block quotes had fixed colours, and code blocks shared the code role w
  7 files changed, 88 insertions(+), 5 deletions(-)
 
 diff --git a/README.md b/README.md
-index 2ff523b..5c32260 100644
+index c5a2a26..87f221f 100644
 --- a/README.md
 +++ b/README.md
-@@ -590,6 +590,9 @@ # ~/.config/plannotator-tui/config.toml
+@@ -632,6 +632,9 @@ # ~/.config/plannotator-tui/config.toml
  code-function = "blue"
  code-type = "cyan"       # 30 on light
  code-comment = "dark-gray"  # comments (italic), the bar beside code and its language label
@@ -29,10 +29,10 @@ index 2ff523b..5c32260 100644
  search-current = "208"   # the match the cursor is on (black text by default); 214 on light
  ```
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index 62d05cb..fde0c94 100644
+index 1c94c19..7232c7b 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
-@@ -499,6 +499,19 @@ fn colors_are_read_by_role_and_roundtrip() {
+@@ -525,6 +525,19 @@ fn colors_are_read_by_role_and_roundtrip() {
          assert_eq!(Config::parse(&text).expect("reparses"), config);
      }
  
@@ -53,10 +53,10 @@ index 62d05cb..fde0c94 100644
      fn a_color_may_be_a_bare_index() {
          let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/layout.rs b/crates/plannotator-tui/src/layout.rs
-index 41c5887..de41a7d 100644
+index d6cab53..7d53971 100644
 --- a/crates/plannotator-tui/src/layout.rs
 +++ b/crates/plannotator-tui/src/layout.rs
-@@ -17,7 +17,7 @@
+@@ -18,7 +18,7 @@
  use std::borrow::Cow;
  use std::ops::Range;
  
@@ -65,7 +65,7 @@ index 41c5887..de41a7d 100644
  use ratatui::text::{Line, Text};
  use tui_markdown::{Options, StyleSheet};
  
-@@ -65,17 +65,19 @@ fn heading(&self, level: u8) -> Style {
+@@ -66,17 +66,19 @@ fn heading(&self, level: u8) -> Style {
      fn heading_marker(&self, _level: u8) -> &'static str {
          ""
      }
@@ -89,10 +89,10 @@ index 41c5887..de41a7d 100644
  }
  
 diff --git a/crates/plannotator-tui/src/layout/nested.rs b/crates/plannotator-tui/src/layout/nested.rs
-index ccbe052..675612e 100644
+index 70edf92..c981814 100644
 --- a/crates/plannotator-tui/src/layout/nested.rs
 +++ b/crates/plannotator-tui/src/layout/nested.rs
-@@ -170,7 +170,7 @@ pub(super) fn restyle(decorated: Decorated, nested: &[Nested]) -> Decorated {
+@@ -185,7 +185,7 @@ pub(super) fn restyle(decorated: Decorated, nested: &[Nested], continues: bool)
                  cells.splice(at..at, [None; BAR_WIDTH]);
                  let mut rest = hang.rest;
                  rest.push(Span::styled(BAR_PREFIX, bar_style));
@@ -100,14 +100,14 @@ index ccbe052..675612e 100644
 +                out.text.lines.push(Line::from(merge(spans)).style(line.style.fg(palette().code_block)));
                  out.offsets.push(cells);
                  out.hangs.push(Hang { lead: lead + BAR_WIDTH, rest });
-             }
+                 out.placed.push(placed);
 diff --git a/crates/plannotator-tui/src/layout/tests.rs b/crates/plannotator-tui/src/layout/tests.rs
-index 72627a0..62008f5 100644
+index c1fc241..e41c53e 100644
 --- a/crates/plannotator-tui/src/layout/tests.rs
 +++ b/crates/plannotator-tui/src/layout/tests.rs
-@@ -301,3 +301,21 @@ fn code_inside_a_list_or_quote_gets_the_bar_and_colours_without_fences() {
-     let first = row.cells.iter().flatten().next().copied();
-     assert_eq!(first, Some(start), "the bar maps to nothing, the code to its bytes");
+@@ -680,3 +680,21 @@ fn code_inside_a_list_or_quote_gets_the_bar_and_colours_without_fences() {
+         assert_eq!(first, Some(start), "the bar maps to nothing, the code to its bytes");
+     }
  }
 +
 +#[test]
@@ -211,15 +211,15 @@ index 2a35627..1fd4bb3 100644
      fn the_dark_palette_is_unchanged() {
          assert_eq!(DARK.block_bg, Color::Indexed(236));
 diff --git a/docs/decisions.md b/docs/decisions.md
-index bf48cb5..0b6bfcf 100644
+index 142bb3b..f15243e 100644
 --- a/docs/decisions.md
 +++ b/docs/decisions.md
-@@ -505,3 +505,13 @@ ## 17. Gate mode: an explicit Approve and one decision per review (2026-10-28)
- 
- `approve` is a new rebindable action. Its default key yields when a config already gives
- `A` to an action that is live at the same time, so a config that loaded before still loads.
+@@ -635,3 +635,13 @@ ## 20. A session with no reply yet is a page, not the screen (2026-12-03)
+ both cases are errors; `--print` prints nothing and exits 0. Hermes and OpenCode name a shared
+ database, so a missing one stays an error. The page is an ordinary transient document: notes
+ on it are possible and Send would send them, as on a folder's placeholder page.
 +
-+## 18. Colour roles for code blocks, links and quotes (2026-11-30)
++## 21. Colour roles for code blocks, links and quotes (2026-11-30)
 +
 +Local patch, not upstream. Links and block quotes had fixed ANSI colours in `layout.rs`, and
 +`code` coloured inline code and code blocks alike, so a `[colors]` theme could not give

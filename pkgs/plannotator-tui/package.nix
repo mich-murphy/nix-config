@@ -25,13 +25,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "plannotator-tui";
-  version = "0.13.1";
+  version = "0.18.1";
 
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "plannotator-tui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ezaHLRfZqbOSlXk8Eq6stki5r4EeKXwG4l+cis5BHw8=";
+    hash = "sha256-gubTK3eJLXJsracYrNbjCBIhp/gM9P4FtunxOHgcg0A=";
   };
 
   cargoPatches = [
@@ -40,7 +40,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ../../overlays/patches/plannotator-tui/border-role.patch
   ];
 
-  cargoHash = "sha256-jRzsDOO2LiEaJyAOD0QysBb5ThgTKsRXIgLjTjwuSzs=";
+  cargoHash = "sha256-iiHTF05XbSW/mDzmdRQJWmoXNu9rUWjoJlqpl9jvlUY=";
 
   cargoBuildFlags = [
     "-p"
