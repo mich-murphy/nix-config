@@ -13,7 +13,12 @@ pbind("[", "pane.copy_mode.enter")
 pbind("tab", "pane.focus_next")
 pbind("shift+tab", "pane.focus_previous")
 
-local directions = { h = "left", j = "down", k = "up", l = "right" }
+local directions = {
+  h = "left", left = "left",
+  j = "down", down = "down",
+  k = "up", up = "up",
+  l = "right", right = "right",
+}
 for key, direction in pairs(directions) do
   pbind(key, "pane.focus", { direction = direction, wrap = false })
   pbind("shift+" .. key, "pane.move", { direction = direction })

@@ -348,7 +348,7 @@ the deployed generation and is read-only.
 
 | File or tool | Mac | dev-01 | Edit it |
 | --- | --- | --- | --- |
-| Ghostty, Karabiner, skhd | live link into the checkout | not installed | on the Mac, in `config/` |
+| Ghostty, Karabiner, Rex config, skhd | live link into the checkout | not installed | on the Mac, in `config/` |
 | Herdr, `AGENTS.md` | live link into the checkout | read-only, from the deployed generation | on the Mac, then deploy |
 | Skills | live link into `~/dev/skills` | live link into `~/dev/skills` | in that clone; `git pull` on dev-01 |
 | Neovim config | clone at `~/.config/nvim` | clone at `~/.config/nvim` | in that clone; `git pull` on dev-01 |
@@ -363,7 +363,14 @@ Notes:
 - `lib.nixConfig.file "<path>"` in a module picks the live link or the store
   copy. If a Mac's checkout moves, set `nixConfig.checkout`.
 - Herdr does not watch its config. After editing it, press `Ctrl+A`, then
-  `Shift+R` in each running session.
+  `Shift+R` in each running session. Ctrl+H/J/K/L or Ctrl+arrow keys move
+  between panes and Neovim splits through `herdr-splits`.
+- Rex also needs a config reload (Ctrl+A, then Shift+R). In Rex, Ctrl+A then
+  H/J/K/L or an arrow key focuses a pane; add Shift to the second key to move
+  the pane. Ctrl+A then R enters resize mode, where H/J/K/L and the arrows
+  resize by the same amount, and Shift makes a larger step. Ctrl+H/J/K/L or
+  Ctrl+arrow keys focus Rex panes directly unless the foreground program
+  handles its own splits.
 - Karabiner owns its whole config directory; its generated backups and complex
   modifications are git-ignored.
 - `config/wezterm/` is kept for possible future use; WezTerm is not installed
@@ -386,10 +393,19 @@ Notes:
 - Desktops: docked, the external display has 1 to 5 and the laptop one, which
   holds Teams and Slack; undocked, the laptop has 1 to 5 and Teams and Slack
   move to 3. Set the counts in Mission Control; yabai cannot add or remove
-  desktops with SIP on. Alt+number switches desktop, Shift+Alt+number moves
-  the focused window there and follows it, and Shift+Alt+H/J/K/L or N/P move
-  it to another display. If a window will not move, yabai missed it when it opened;
+  desktops with SIP on. Alt+number switches desktop and Shift+Alt+number moves
+  the focused window there and follows it. Alt+H/J/K/L or Alt+arrow keys focus
+  a window or display; add Shift to swap windows or move a window to another
+  display. Shift+Alt+N/P still moves it to the next or previous display. Alt+R
+  enters resize mode, where H/J/K/L and the arrows resize windows. skhd's
+  global bindings take Option+arrow and Shift+Option+arrow away from apps,
+  including movement and selection by word or paragraph. If a window will not
+  move, yabai missed it when it opened;
   `launchctl kickstart -k gui/$(id -u)/org.nixos.yabai` restarts yabai.
+- The Mac switch disables the four Ctrl+arrow shortcuts for Mission Control,
+  Application windows and moving left or right a space, so Ctrl+arrow reaches
+  pane navigation in Herdr and Rex. Log out and back in after the switch so
+  macOS loads the changes.
 - On macOS 27, Ctrl+3 and above stop switching desktops after a display
   connects or disconnects, until the Dock restarts. yabai restarts it two
   seconds after each change, so expect the Dock to flicker then. Shift+Alt+D

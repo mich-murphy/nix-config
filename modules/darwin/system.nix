@@ -7,6 +7,7 @@ let
   control = 262144;
   option = 524288;
   command = 1048576;
+  functionKey = 8388608;
 
   hotKey = enabled: parameters: {
     inherit enabled;
@@ -28,12 +29,20 @@ let
     ansi3 = 20;
     ansi4 = 21;
     ansi5 = 23;
+    leftArrow = 123;
+    rightArrow = 124;
+    downArrow = 125;
+    upArrow = 126;
   };
 
   symbolicHotKeyId = {
+    showMissionControl = "32";
+    showApplicationWindows = "33";
     selectPreviousInputSource = "60";
     selectNextInputSource = "61";
     showSpotlightSearch = "64";
+    moveLeftASpace = "79";
+    moveRightASpace = "81";
     switchToDesktop1 = "118";
     switchToDesktop2 = "119";
     switchToDesktop3 = "120";
@@ -41,7 +50,17 @@ let
     switchToDesktop5 = "122";
   };
 
+  disabledControlArrow =
+    key:
+    disabledHotKey [
+      noCharacter
+      key
+      (control + functionKey)
+    ];
+
   symbolicHotKeys = with symbolicHotKeyId; {
+    ${showMissionControl} = disabledControlArrow keyCode.upArrow;
+    ${showApplicationWindows} = disabledControlArrow keyCode.downArrow;
     ${selectPreviousInputSource} = disabledHotKey [
       spaceCharacter
       keyCode.space
@@ -57,6 +76,8 @@ let
       keyCode.space
       command
     ];
+    ${moveLeftASpace} = disabledControlArrow keyCode.leftArrow;
+    ${moveRightASpace} = disabledControlArrow keyCode.rightArrow;
     ${switchToDesktop1} = enabledHotKey [
       noCharacter
       keyCode.ansi1

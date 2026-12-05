@@ -1,12 +1,16 @@
 :: default : /usr/bin/osascript -e 'display notification "Resize mode off" with title "skhd"'
-:: resize : /usr/bin/osascript -e 'display notification "h j k l resize, o rotates, e balances, Escape leaves" with title "skhd: resize mode"'
+:: resize : /usr/bin/osascript -e 'display notification "h j k l or arrows resize, o rotates, e balances, Escape leaves" with title "skhd: resize mode"'
 alt - r ; resize
 resize < alt - r ; default
 resize < escape ; default
 resize < h : yabai -m window --resize left:-50:0; yabai -m window --resize right:-50:0
+resize < left : yabai -m window --resize left:-50:0; yabai -m window --resize right:-50:0
 resize < l : yabai -m window --resize left:50:0; yabai -m window --resize right:50:0
+resize < right : yabai -m window --resize left:50:0; yabai -m window --resize right:50:0
 resize < k : yabai -m window --resize bottom:0:-50; yabai -m window --resize top:0:-50
+resize < up : yabai -m window --resize bottom:0:-50; yabai -m window --resize top:0:-50
 resize < j : yabai -m window --resize bottom:0:50; yabai -m window --resize top:0:50
+resize < down : yabai -m window --resize bottom:0:50; yabai -m window --resize top:0:50
 resize < o : yabai -m space --rotate 90
 resize < e : yabai -m space --balance
 
@@ -21,14 +25,22 @@ alt - g : yabai -m space --toggle padding; yabai -m space --toggle gap
 shift + alt - d : killall Dock
 
 alt - k : yabai -m window --focus north || yabai -m display --focus north
+alt - up : yabai -m window --focus north || yabai -m display --focus north
 alt - j : yabai -m window --focus south || yabai -m display --focus south
+alt - down : yabai -m window --focus south || yabai -m display --focus south
 alt - h : yabai -m window --focus west || yabai -m display --focus west
+alt - left : yabai -m window --focus west || yabai -m display --focus west
 alt - l : yabai -m window --focus east || yabai -m display --focus east
+alt - right : yabai -m window --focus east || yabai -m display --focus east
 
 shift + alt - k : yabai -m window --swap north || yabai -m window --display north
+shift + alt - up : yabai -m window --swap north || yabai -m window --display north
 shift + alt - j : yabai -m window --swap south || yabai -m window --display south
+shift + alt - down : yabai -m window --swap south || yabai -m window --display south
 shift + alt - h : yabai -m window --swap west || yabai -m window --display west
+shift + alt - left : yabai -m window --swap west || yabai -m window --display west
 shift + alt - l : yabai -m window --swap east || yabai -m window --display east
+shift + alt - right : yabai -m window --swap east || yabai -m window --display east
 
 shift + alt - n : yabai -m window --display next --focus
 shift + alt - p : yabai -m window --display prev --focus
