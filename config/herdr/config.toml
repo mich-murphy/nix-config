@@ -22,7 +22,19 @@ command = "herdr-splits.nav-left"
 description = "Navigate left (Neovim/Herdr)"
 
 [[keys.command]]
+key = "ctrl+left"
+type = "plugin_action"
+command = "herdr-splits.nav-left"
+description = "Navigate left (Neovim/Herdr)"
+
+[[keys.command]]
 key = "ctrl+j"
+type = "plugin_action"
+command = "herdr-splits.nav-down"
+description = "Navigate down (Neovim/Herdr)"
+
+[[keys.command]]
+key = "ctrl+down"
 type = "plugin_action"
 command = "herdr-splits.nav-down"
 description = "Navigate down (Neovim/Herdr)"
@@ -34,7 +46,19 @@ command = "herdr-splits.nav-up"
 description = "Navigate up (Neovim/Herdr)"
 
 [[keys.command]]
+key = "ctrl+up"
+type = "plugin_action"
+command = "herdr-splits.nav-up"
+description = "Navigate up (Neovim/Herdr)"
+
+[[keys.command]]
 key = "ctrl+l"
+type = "plugin_action"
+command = "herdr-splits.nav-right"
+description = "Navigate right (Neovim/Herdr)"
+
+[[keys.command]]
+key = "ctrl+right"
 type = "plugin_action"
 command = "herdr-splits.nav-right"
 description = "Navigate right (Neovim/Herdr)"
