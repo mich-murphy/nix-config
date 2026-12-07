@@ -6,6 +6,7 @@
 - Prefer well-established, highly regarded packages to writing your own. Write your own only for a gap or advantage that you show evidence for.
 - Add nothing without a present need. State the benefit before you add it, and show evidence that it was realised before you call it done.
 - Change only the user's own customisations; leave upstream defaults alone.
+- Write technical documentation to the [Google developer documentation style guide](https://developers.google.com/style), with Australian spelling. Draw diagrams in Mermaid, introduce each one with a sentence, and give it `accTitle` and `accDescr`.
 - Check facts against upstream official docs or source for the version in use, and cite them. Label anything unchecked as unverified.
 - Never attribute a decision to the user without quoting where the user made it.
 - Done means a clean working tree, merged branches and their worktrees removed, and one PR unless the changes can be reviewed separately.
