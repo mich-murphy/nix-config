@@ -9,7 +9,7 @@ final: prev: {
       and the patches were written for 1.8.0. Drop each patch the new release
       fixes (expired OAuth in `auth check --no-refresh`, codemode discovery
       shapes), refresh the rest and update the version here (README.md,
-      Patched packages).
+      Update patched packages).
     '';
     upstream.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
@@ -24,7 +24,8 @@ final: prev: {
       and the patches were written for 1.9.0. Drop each patch the new release
       fixes (bottom corners near rounded display corners, borders over Mission
       Control, borders over sheets), refresh the rest and update the version
-      here (README.md, Patched packages).
+      here (README.md,
+      Update patched packages).
     '';
     prev.jankyborders.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [

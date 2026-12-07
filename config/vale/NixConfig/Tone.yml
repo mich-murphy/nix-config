@@ -1,0 +1,13 @@
+extends: existence
+message: "Remove '%s' (developers.google.com/style/tone)."
+link: https://developers.google.com/style/tone
+level: error
+ignorecase: true
+tokens:
+  - please
+  - simply
+  - just
+  - easy
+  - easily
+  - note that
+  - at this time
