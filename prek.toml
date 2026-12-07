@@ -28,6 +28,13 @@ hooks = [
     entry = "nix shell --inputs-from . nixpkgs#markdownlint-cli2 --command markdownlint-cli2 --fix --config config/markdownlint-cli2.yaml",
     types = ["markdown"],
   },
+  {
+    id = "vale",
+    name = "vale (Google style)",
+    language = "system",
+    entry = "nix shell .#vale --command vale",
+    types = ["markdown"],
+  },
 ]
 
 [[repos]]

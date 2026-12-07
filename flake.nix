@@ -192,6 +192,13 @@
             namespace-devbox
             nixcache
             ;
+          vale = pkgsFor.${system}.vale.withStyles (s: [
+            s.google
+            (pkgsFor.${system}.runCommand "vale-style-tone" { } ''
+              mkdir -p $out/share/vale/styles
+              cp -R ${./config/vale/Tone} $out/share/vale/styles/Tone
+            '')
+          ]);
         }
         // lib.optionalAttrs pkgsFor.${system}.stdenv.hostPlatform.isDarwin {
           inherit (pkgsFor.${system}) jankyborders;
