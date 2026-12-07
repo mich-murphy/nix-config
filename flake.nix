@@ -217,7 +217,7 @@
         }
       );
 
-      darwinConfigurations = lib.genAttrs [ "laptop" ] mkDarwin;
+      darwinConfigurations = lib.genAttrs [ "mut1ny" ] mkDarwin;
 
       homeConfigurations."dev@dev-01" = mkHome "dev-01" "x86_64-linux";
 

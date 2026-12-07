@@ -7,7 +7,7 @@ environment: embedded in the Mac configuration, and standalone on the Linux VM.
 
 | Host | What it is | Flake output | Switched with |
 | --- | --- | --- | --- |
-| `laptop` | MacBook Pro (M5), user `michael` | `darwinConfigurations.laptop` | `sudo darwin-rebuild switch --flake .` on the laptop |
+| `mut1ny` | MacBook Pro (M5), user `michael` | `darwinConfigurations.mut1ny` | `sudo darwin-rebuild switch --flake .` on the Mac |
 | `dev-01` | Ubuntu VM on Azure | `homeConfigurations."dev@dev-01"` | CI's `deploy` job, after each push to `main` |
 
 dev-01 is Home Manager only: the
@@ -69,7 +69,7 @@ flowchart LR
   HH["hosts/HOST/home.nix"] --> MKD
   MAC["modules/home/mac"] -->|"imported by Mac home.nix"| HH
   DH["hosts/dev-01/home.nix"] --> MKH
-  MKD --> DC["darwinConfigurations: laptop"]
+  MKD --> DC["darwinConfigurations: mut1ny"]
   MKH --> HC["homeConfigurations: dev-01"]
   HC --> DR["deploy.nodes.dev-01 (deploy-rs)"]
 ```
@@ -127,7 +127,7 @@ Needed once on a new machine, in this order:
    ```sh
    cd ~/dev/nix-config
    nix flake check --no-write-lock-file
-   sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake .#laptop
+   sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake .#mut1ny
    ```
 
    From then on `sudo darwin-rebuild switch --flake .` is enough. Log out and
@@ -292,7 +292,7 @@ flowchart LR
     H3["nix format and nix lint"]
   end
   subgraph MAC["nix flake check on the Mac: aarch64-darwin"]
-    M2["laptop: system, links, github-accounts"]
+    M2["mut1ny: system, links, github-accounts"]
     M3["moshi-hook-version, plannotator-tui-version, namespace-devbox-version"]
   end
   subgraph LIN["check job on each pull request: x86_64-linux"]
@@ -430,7 +430,7 @@ apps installed by hand, despite what the `masApps` option text says
 Before switching, list what the working tree would remove:
 
 ```sh
-nix eval --raw .#darwinConfigurations.laptop.config.homebrew.brewfile |
+nix eval --raw .#darwinConfigurations.mut1ny.config.homebrew.brewfile |
   HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file=-
 ```
 
@@ -569,7 +569,7 @@ The Macs run the service from the installed app bundle, never from the store,
 because macOS makes a store bundle that has run undeletable for garbage
 collection.
 
-**llama-server** (`hosts/laptop/llama.nix`) serves local models to Pi through
+**llama-server** (`hosts/mut1ny/llama.nix`) serves local models to Pi through
 llama.cpp's router on `127.0.0.1:9931`, which `LLAMA_BASE_URL` points Pi at.
 llama.cpp comes from nixpkgs, and the router runs at login. Presets are in
 `config/llama/models.ini`, with model paths relative to `~/models`. A loaded

@@ -5,8 +5,8 @@ in
   imports = [ ../../modules/darwin ];
 
   networking = {
-    computerName = "laptop";
-    hostName = "laptop";
+    computerName = "mut1ny";
+    hostName = "mut1ny";
   };
 
   nixpkgs.hostPlatform = "aarch64-darwin";
