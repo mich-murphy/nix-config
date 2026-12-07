@@ -1,0 +1,26 @@
+extends: existence
+message: "Use Australian spelling instead of '%s'."
+link: https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/spelling
+ignorecase: true
+level: error
+tokens:
+  - '\w+iz(?:e|es|ed|ing|ation|ations|er|ers)'
+  - '\w+yz(?:e|es|ed|ing|er|ers)'
+  - '(?:colo|behavio|favo|hono|labo|neighbo|flavo|rumo)r(?:s|ed|ing|al|ally|ite|ites|able)?'
+  - 'cent(?:er|ers|ered)'
+  - 'gray'
+  - '(?:defen|offen)se'
+  - '(?:cancel|label|model|travel|signal|fuel|level|total)(?:ed|ing)'
+  - 'fulfill|enroll'
+exceptions:
+  - size
+  - sizes
+  - sized
+  - sizing
+  - resize
+  - resized
+  - resizes
+  - resizing
+  - prize
+  - seize
+  - seized

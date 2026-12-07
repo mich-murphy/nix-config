@@ -194,9 +194,9 @@
             ;
           vale = pkgsFor.${system}.vale.withStyles (s: [
             s.google
-            (pkgsFor.${system}.runCommand "vale-style-tone" { } ''
+            (pkgsFor.${system}.runCommand "vale-style-nixconfig" { } ''
               mkdir -p $out/share/vale/styles
-              cp -R ${./config/vale/Tone} $out/share/vale/styles/Tone
+              cp -R ${./config/vale/NixConfig} $out/share/vale/styles/NixConfig
             '')
           ]);
         }
