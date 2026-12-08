@@ -58,7 +58,8 @@ let
     "pi"
     "claude"
     "codex"
-  ];
+  ]
+  ++ lib.optional config.programs.antigravity-cli.enable "antigravity-cli";
 in
 {
   home.packages = [ pkgs.herdr ];
@@ -77,6 +78,9 @@ in
         "codexMutableSettings"
       ]
       ''
+        ${lib.optionalString config.programs.antigravity-cli.enable ''
+          run mkdir -p ${lib.escapeShellArg "${config.home.homeDirectory}/.gemini/config"}
+        ''}
         herdrStatus=$(${herdr} integration status 2>/dev/null || true)
         for target in ${lib.concatStringsSep " " integrations}; do
           if ! grep -q "^$target: current " <<<"$herdrStatus"; then
