@@ -37,6 +37,7 @@ in
     ".agents/skills".source = liveLink skills;
     ".claude/CLAUDE.md".source = agentFile;
     ".codex/AGENTS.md".source = agentFile;
+    ".gemini/AGENTS.md".source = agentFile;
     ".pi/agent/AGENTS.md".source = agentFile;
     "${config.programs.pi-coding-agent.configDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
@@ -162,6 +163,13 @@ in
     mutableSettings = true;
     settings.check_for_update_on_startup = false;
   };
+
+  programs.antigravity-cli = {
+    enable = true;
+    package = agentPkgs.antigravity-cli;
+  };
+
+  home.sessionVariables.AGY_CLI_DISABLE_AUTO_UPDATE = "true";
 
   programs.pi-coding-agent = {
     enable = true;
