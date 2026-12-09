@@ -3,18 +3,35 @@ final: prev: {
   pi =
     let
       upstream = llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
+      version = "1.9.0";
+      src = final.runCommand "pi-src-with-lock" { } ''
+        mkdir -p $out
+        tar -xzf ${
+          final.fetchurl {
+            url = "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-${version}.tgz";
+            hash = "sha256-HnPYPov2mIeJOjvq/A5frPLyVHcvlxzTTqh2exkva90=";
+          }
+        } -C $out --strip-components=1
+        rm -f $out/npm-shrinkwrap.json
+        cp ${./pi/package-lock.json} $out/package-lock.json
+      '';
     in
     assert final.lib.assertMsg (upstream.version == "1.8.0") ''
-      overlays/modifications.nix: llm-agents.nix now has Pi ${upstream.version},
-      and the patches were written for 1.8.0. Drop each patch the new release
-      fixes (expired OAuth in `auth check --no-refresh`, codemode discovery
-      shapes), refresh the rest and update the version here (README.md,
-      Update patched packages).
+      overlays/modifications.nix: llm-agents.nix now has Pi ${upstream.version}.
+      Delete the temporary 1.9.0 build here and overlays/pi/package-lock.json,
+      check that oauth-expiry.patch still applies and update the version here
+      (README.md, Update patched packages).
     '';
     upstream.overrideAttrs (old: {
+      inherit version src;
+      npmDeps = final.fetchNpmDeps {
+        inherit src;
+        name = "pi-${version}-npm-deps";
+        hash = "sha256-A+2LJGFoDGbfBa3027oKF8/Tju39F3kf3WcrMQl22P0=";
+        fetcherVersion = 2;
+      };
       patches = (old.patches or [ ]) ++ [
         ./patches/pi/oauth-expiry.patch
-        ./patches/pi/codemode-discovery.patch
       ];
     });
 

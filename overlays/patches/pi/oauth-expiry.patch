@@ -1,4 +1,4 @@
-From 8d5c775f73160a5dc82098d799ae96806f005e39 Mon Sep 17 00:00:00 2001
+From d81fd493eaa0edb0eb8230bef7de9ece4db9e27e Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Tue, 1 Dec 2026 18:36:19 +1100
 Subject: [PATCH] fix(coding-agent): report expired OAuth tokens in no-refresh
@@ -6,7 +6,7 @@ Subject: [PATCH] fix(coding-agent): report expired OAuth tokens in no-refresh
 
 Port of zhiwuyazhe-fjr/pi@76acc1f4012f8889a85da17217f3079ab4c7807f,
 proposed for earendil-works/pi#12588 and not yet merged, to the compiled
-dist/ of the @earendil-works/pi-coding-agent 1.8.0 npm package that
+dist/ of the @earendil-works/pi-coding-agent 1.9.0 npm package that
 llm-agents.nix builds. Only the TypeScript annotations are dropped.
 ---
  dist/cli/auth-check.js | 11 +++++++++--
