@@ -4,6 +4,7 @@
     pkgs.azure-cli
     pkgs.doctl
     pkgs.namespace-cli
+    pkgs.namespace-devbox
     pkgs.mole-cleaner
   ];
 
