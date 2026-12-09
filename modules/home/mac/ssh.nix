@@ -6,6 +6,7 @@ let
     github_bc = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILeCwvXQKiDs6E4/uJdk8rnT2fbSZTP5bpx/nqyCrIVV GitHub - BusinessCraft";
     truenas = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIETvpceFBvOQy8fC0gIbsPDrZirDHK+KdNjX4mplCw5/ truenas";
   };
+  namespaceDevboxSshHostFiles = "~/.namespace/ssh/*.ssh";
   onePasswordItemName = key: lib.concatStringsSep " " (lib.drop 2 (lib.splitString " " key));
 in
 {
@@ -20,6 +21,7 @@ in
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
+    includes = [ namespaceDevboxSshHostFiles ];
     settings = {
       "dev-01" = {
         HostName = "100.68.2.17";
