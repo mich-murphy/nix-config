@@ -281,11 +281,6 @@ file. `oauth-expiry.patch` ports
 [zhiwuyazhe-fjr/pi@76acc1f](https://github.com/zhiwuyazhe-fjr/pi/commit/76acc1f4012f8889a85da17217f3079ab4c7807f)
 for [Pi issue 12588](https://github.com/earendil-works/pi/issues/12588).
 
-Until llm-agents.nix ships Pi 1.9.0, `overlays/modifications.nix` builds it
-from npm, with the lock file in `overlays/pi/package-lock.json`. To generate
-that lock file, run `npm install --package-lock-only --ignore-scripts` in the
-unpacked npm package, as the llm-agents.nix updater does.
-
 When an update bumps a patched package, evaluation stops at the version
 assertion. To refresh the patches:
 
