@@ -108,9 +108,14 @@ dev-01:
 ### Deploy security
 
 - dev-01 builds nothing (`remoteBuild = false`). `dev` isn't a trusted Nix
-  user, so dev-01 accepts only paths signed by Numtide's key or by
-  `nix-config-1`, which CI signs `main` builds with. Its
-  `etc/nix/nix.custom.conf` trusts these keys. The machines repository owns that file.
+  user, so dev-01 accepts only signed paths. Two files set the keys it trusts:
+  - `/etc/nix/nix.conf`, which Determinate's installer writes, trusts
+    `cache.nixos.org` and FlakeHub Cache (`cache.flakehub.com-3` to `-10`).
+  - `/etc/nix/nix.custom.conf`, which the machines repository owns, adds
+    Numtide's key and `nix-config-1`, which CI signs `main` builds with.
+- dev-01 isn't logged in to FlakeHub, so it downloads nothing from FlakeHub
+  Cache itself. It still accepts a FlakeHub-signed path that deploy-rs copies
+  to it.
 - Anyone logged in as `dev` can still build and activate a profile on dev-01.
 - The CI `deploy` job runs `.github/deploy-dev-01.sh fetch`, which checks every
   path's signature, then `activate`, which deploys only if the commit is still
@@ -274,7 +279,7 @@ nix eval --raw .#darwinConfigurations.mut1ny.config.homebrew.brewfile |
 | --- | --- | --- | --- |
 | JankyBorders | `overlays/patches/jankyborders` | tag `v1.9.0` of `FelixKratz/JankyBorders` | `make`, then `nix build .#jankyborders` |
 | Pi | `overlays/patches/pi` | `@earendil-works/pi-coding-agent` 1.9.0 from `npm pack`, committed as a base | `nix build .#pi` |
-| plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.18.1` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
+| plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.21.1` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
 
 Each patch is one `git format-patch` commit, listed in apply order in the Nix
 file. `oauth-expiry.patch` ports

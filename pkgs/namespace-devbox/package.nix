@@ -5,19 +5,19 @@
   testers,
 }:
 let
-  version = "0.0.214";
+  version = "0.0.216";
   sources = {
     aarch64-darwin = {
       url = "https://github.com/namespacelabs/devbox/releases/download/v${version}/devbox_${version}_darwin_arm64.tar.gz";
-      hash = "sha256-NI0aujGW7DmfhGvnblKTQJ4TL/2ffortOeqVjYyHjvc=";
+      hash = "sha256-4hYMZeBxmU+JL6a3eQ2orVcRJVmRGgbGnFUDovPCYZs=";
     };
     x86_64-linux = {
       url = "https://github.com/namespacelabs/devbox/releases/download/v${version}/devbox_${version}_linux_amd64.tar.gz";
-      hash = "sha256-qlZnRI8dsGhwUhqLwAl9NhQilcZy74eQFon9/HmNRLk=";
+      hash = "sha256-w00j9Abdb41d65C3ZRlhhtSfXvAGBrWgf31b/o8yJwQ=";
     };
     aarch64-linux = {
       url = "https://github.com/namespacelabs/devbox/releases/download/v${version}/devbox_${version}_linux_arm64.tar.gz";
-      hash = "sha256-eZEXD/1/1dQzTz50QzSiCMwCGUXdaMefmjPMYKaY5dE=";
+      hash = "sha256-RzXc/CfJjajbfFeijitS6rc1XE2fv48wilX8DbiTU28=";
     };
   };
   system = stdenvNoCC.hostPlatform.system;
