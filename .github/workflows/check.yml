@@ -39,8 +39,8 @@ jobs:
         run: nix flake check --print-build-logs --no-write-lock-file
 
   build:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    environment: cache
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'cache' || null }}
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +66,7 @@ jobs:
       - name: Build checks
         run: .github/push-cache.sh build "${{ matrix.system }}" "$RUNNER_TEMP/paths"
       - name: Sign and push them to the cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           NIX_CACHE_SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
         run: .github/push-cache.sh push http://127.0.0.1:18765 "$RUNNER_TEMP/paths"

@@ -4,6 +4,60 @@
   lib,
   ...
 }:
+let
+  systemOnlyTargets = [
+    "local-fs.target"
+    "multi-user.target"
+    "network-online.target"
+    "network-pre.target"
+    "network.target"
+    "nss-lookup.target"
+    "remote-fs.target"
+    "sysinit.target"
+    "time-sync.target"
+  ];
+  unitRelationKeys = [
+    "After"
+    "Before"
+    "BindsTo"
+    "PartOf"
+    "Requires"
+    "Requisite"
+    "Wants"
+  ];
+  relationTargets =
+    value:
+    let
+      entries = if builtins.isList value then value else [ value ];
+    in
+    lib.concatMap (entry: lib.filter (s: s != "") (lib.splitString " " (toString entry))) entries;
+  systemdUserAssertions = lib.concatLists (
+    map
+      (
+        unitType:
+        lib.mapAttrsToList (
+          name: unitDef:
+          let
+            unit = unitDef.Unit or { };
+            referenced = lib.concatLists (
+              map (key: if unit ? ${key} then relationTargets unit.${key} else [ ]) unitRelationKeys
+            );
+            invalid = lib.unique (lib.filter (target: builtins.elem target systemOnlyTargets) referenced);
+          in
+          {
+            assertion = invalid == [ ];
+            message = "systemd.user.${unitType}.${name} references system-only target(s) ${lib.concatStringsSep ", " invalid}, which user systemd instances do not provide and silently ignore; remove them or order against a user target such as default.target or basic.target";
+          }
+        ) (config.systemd.user.${unitType} or { })
+      )
+      [
+        "services"
+        "timers"
+        "sockets"
+        "paths"
+      ]
+  );
+in
 {
   imports = [
     ./live-files.nix
@@ -35,16 +89,18 @@
 
   nix.registry.nixpkgs.flake = inputs.nixpkgs;
 
-  assertions = lib.mapAttrsToList (
-    name: entry:
-    let
-      missing = lib.filter (other: !(config.home.activation ? ${other})) (entry.after ++ entry.before);
-    in
-    {
-      assertion = missing == [ ];
-      message = "home.activation.${name} is ordered against ${lib.concatStringsSep ", " missing}, which does not exist and which Home Manager silently ignores";
-    }
-  ) config.home.activation;
+  assertions =
+    lib.mapAttrsToList (
+      name: entry:
+      let
+        missing = lib.filter (other: !(config.home.activation ? ${other})) (entry.after ++ entry.before);
+      in
+      {
+        assertion = missing == [ ];
+        message = "home.activation.${name} is ordered against ${lib.concatStringsSep ", " missing}, which does not exist and which Home Manager silently ignores";
+      }
+    ) config.home.activation
+    ++ systemdUserAssertions;
 
   manual.manpages.enable = false;
 }
