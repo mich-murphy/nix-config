@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   onePasswordPublicKeys = {
     docker-host = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIH1TgAtlovn+B5ojfw7JRFDi8UxcTkHym30wEg6jekF docker-host";
@@ -8,8 +13,50 @@ let
   };
   namespaceDevboxSshHostFiles = "~/.namespace/ssh/*.ssh";
   onePasswordItemName = key: lib.concatStringsSep " " (lib.drop 2 (lib.splitString " " key));
+  homePrefix = "${config.home.homeDirectory}/";
+  toHomeRelative =
+    path:
+    if lib.hasPrefix "~/" path then
+      lib.removePrefix "~/" path
+    else if lib.hasPrefix homePrefix path then
+      lib.removePrefix homePrefix path
+    else
+      null;
+  identityFilesFor =
+    entry:
+    let
+      raw = entry.data.IdentityFile or [ ];
+      list = if builtins.isList raw then raw else [ raw ];
+    in
+    lib.filter (path: path != "none") list;
+  configuredIdentityFiles = lib.concatLists (
+    lib.mapAttrsToList (
+      host: entry:
+      map (path: {
+        inherit host path;
+        relative = toHomeRelative path;
+      }) (identityFilesFor entry)
+    ) config.programs.ssh.settings
+  );
+  referencedRelativePaths = lib.filter (p: p != null) (
+    map (item: item.relative) configuredIdentityFiles
+  );
 in
 {
+  assertions =
+    map (item: {
+      assertion = item.relative != null && (config.home.file ? ${item.relative});
+      message = "ssh.nix: programs.ssh.settings.${item.host} sets IdentityFile to ${item.path}, which Home Manager does not manage in home.file; add its public key to onePasswordPublicKeys in modules/home/mac/ssh.nix or fix the path";
+    }) configuredIdentityFiles
+    ++ lib.mapAttrsToList (name: key: {
+      assertion = onePasswordItemName key != "";
+      message = "ssh.nix: onePasswordPublicKeys.${name} has no 1Password item comment after the key material, so 1Password/ssh/agent.toml would emit an empty item name";
+    }) onePasswordPublicKeys
+    ++ lib.mapAttrsToList (name: _: {
+      assertion = builtins.elem ".ssh/${name}.pub" referencedRelativePaths;
+      message = "ssh.nix: onePasswordPublicKeys.${name} is not referenced by any programs.ssh.settings entry; remove the unused key or add a host entry for it";
+    }) onePasswordPublicKeys;
+
   home.file = lib.mapAttrs' (
     name: key: lib.nameValuePair ".ssh/${name}.pub" { text = "${key}\n"; }
   ) onePasswordPublicKeys;
