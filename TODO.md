@@ -57,10 +57,10 @@ On or after 2027-01-16, check each pin. Bump any that are behind, then move
 the date on a month.
 
 - [ ] GitHub Actions in `.github/workflows/check.yml`: checkout v7.0.1,
-      determinate-nix-action v3.24.3. Update each SHA and version comment
+      determinate-nix-action v3.24.5. Update each SHA and version comment
       together from `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
 - [ ] Flake inputs: run `nix flake update` in its own pull request.
-- [ ] Moshi 0.4.68: see [Moshi](README.md#moshi).
+- [ ] Moshi 0.4.78: see [Moshi](README.md#moshi).
 - [ ] plannotator-tui 0.18.1: compare with its
       [releases](https://github.com/plannotator/plannotator-tui/releases), then
       see [Update patched packages](README.md#update-patched-packages).
