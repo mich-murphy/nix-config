@@ -38,6 +38,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ../../overlays/patches/plannotator-tui/colour-roles.patch
     ../../overlays/patches/plannotator-tui/mermaid-diagrams.patch
     ../../overlays/patches/plannotator-tui/border-role.patch
+    ../../overlays/patches/plannotator-tui/test-races.patch
   ];
 
   cargoHash = "sha256-CQeZzGWQlViUOz/p2zMMa4U2iNAJ9I7NLZtHl1PCWLA=";
