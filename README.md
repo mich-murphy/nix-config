@@ -279,7 +279,7 @@ nix eval --raw .#darwinConfigurations.mut1ny.config.homebrew.brewfile |
 | --- | --- | --- | --- |
 | JankyBorders | `overlays/patches/jankyborders` | tag `v1.9.0` of `FelixKratz/JankyBorders` | `make`, then `nix build .#jankyborders` |
 | Pi | `overlays/patches/pi` | `@earendil-works/pi-coding-agent` 1.9.0 from `npm pack`, committed as a base | `nix build .#pi` |
-| plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.18.1` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
+| plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.21.1` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
 
 Each patch is one `git format-patch` commit, listed in apply order in the Nix
 file. `oauth-expiry.patch` ports

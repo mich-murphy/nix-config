@@ -1,4 +1,4 @@
-From 97418c39e89d7255df95de74ed9788c2e5c8b4d3 Mon Sep 17 00:00:00 2001
+From ec6c454a46a502c3181d67c8e369bb0530c5737c Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:31:06 +1100
 Subject: [PATCH] feat(theme): a border role for tables, unfocused note bubbles
@@ -18,7 +18,7 @@ Table borders came from tui-markdown's default dark gray, and the unfocused note
  9 files changed, 44 insertions(+), 7 deletions(-)
 
 diff --git a/README.md b/README.md
-index 8bc3f46..95362b5 100644
+index d772e03..f0ce05d 100644
 --- a/README.md
 +++ b/README.md
 @@ -635,6 +635,7 @@ # ~/.config/plannotator-tui/config.toml

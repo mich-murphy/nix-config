@@ -61,13 +61,13 @@ the date on a month.
       together from `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
 - [ ] Flake inputs: run `nix flake update` in its own pull request.
 - [ ] Moshi 0.4.78: see [Moshi](README.md#moshi).
-- [ ] plannotator-tui 0.18.1: compare with its
+- [ ] plannotator-tui 0.21.1: compare with its
       [releases](https://github.com/plannotator/plannotator-tui/releases), then
       see [Update patched packages](README.md#update-patched-packages).
 - [ ] herdr-splits.nvim v0.5.4: compare with its
       [tags](https://github.com/lmilojevicc/herdr-splits.nvim/tags), then
       reinstall it on each host.
-- [ ] Annotate `476e834`: compare with herdr-annotate's
+- [ ] Annotate `55662ac`: compare with herdr-annotate's
       [main branch](https://github.com/plannotator/herdr-annotate/commits/main).
       Bump `rev`, `hash`, the runtime's `version` and `cargoHash`.
 - [ ] JankyBorders v1.9.0: if a newer

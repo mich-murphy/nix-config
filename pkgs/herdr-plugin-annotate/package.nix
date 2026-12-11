@@ -7,12 +7,12 @@
   plannotator-tui,
 }:
 let
-  rev = "476e834054901d93b540774282e77e869ddd0374";
+  rev = "55662acdaf217a33c8a77006f19dac07189c7868";
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "herdr-annotate";
     inherit rev;
-    hash = "sha256-0VfZb/nju2H8Q7PuVoi+DfWRxGBTNqThu/Sw9tk8u70=";
+    hash = "sha256-P+HZZLEnzoXtd6XOehzRy/LVULU9pVICRIqc0X/cSB8=";
   };
 
   testsNeedingPseudoTerminal = [
@@ -34,7 +34,7 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "herdr-plugin-annotate";
-  version = "0.18.1";
+  version = "0.21.1";
   inherit src;
 
   dontConfigure = true;
