@@ -108,9 +108,14 @@ dev-01:
 ### Deploy security
 
 - dev-01 builds nothing (`remoteBuild = false`). `dev` isn't a trusted Nix
-  user, so dev-01 accepts only paths signed by Numtide's key or by
-  `nix-config-1`, which CI signs `main` builds with. Its
-  `etc/nix/nix.custom.conf` trusts these keys. The machines repository owns that file.
+  user, so dev-01 accepts only signed paths. Two files set the keys it trusts:
+  - `/etc/nix/nix.conf`, which Determinate's installer writes, trusts
+    `cache.nixos.org` and FlakeHub Cache (`cache.flakehub.com-3` to `-10`).
+  - `/etc/nix/nix.custom.conf`, which the machines repository owns, adds
+    Numtide's key and `nix-config-1`, which CI signs `main` builds with.
+- dev-01 isn't logged in to FlakeHub, so it downloads nothing from FlakeHub
+  Cache itself. It still accepts a FlakeHub-signed path that deploy-rs copies
+  to it.
 - Anyone logged in as `dev` can still build and activate a profile on dev-01.
 - The CI `deploy` job runs `.github/deploy-dev-01.sh fetch`, which checks every
   path's signature, then `activate`, which deploys only if the commit is still
