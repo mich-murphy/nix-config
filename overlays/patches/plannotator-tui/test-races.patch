@@ -1,0 +1,144 @@
+From 71f31038958553bd766f03a88a2370397d601449 Mon Sep 17 00:00:00 2001
+From: mich-murphy <github@elmurphy.com>
+Date: Fri, 11 Dec 2026 14:49:40 +1100
+Subject: [PATCH] fix(test): wait for colouring in look tests and find git/cat
+ off inherited PATH
+
+Both background tests in look.rs asserted fg == Color::Reset on a Python context line, which only held while syntax colouring was still running (Progress::Coloring). They now wait for Progress::Ready before inspecting the frame and check that syntax colouring painted RGB foregrounds while every cell keeps Color::Reset for its background.
+
+In rex_hc_review.rs, plannotator() hardcoded PATH to <fake>:/usr/bin:/bin, which fails in Linux Nix sandboxes where git (and cat, used by the fake rex script) live in the Nix store instead of /usr/bin. It now keeps the fakes first, adds the directories of git and cat from the inherited PATH, and falls back to /usr/bin:/bin.
+---
+ .../plannotator-tui/src/review/tests/look.rs  | 35 ++++++++++++++-----
+ crates/plannotator-tui/tests/rex_hc_review.rs | 29 ++++++++++++++-
+ 2 files changed, 55 insertions(+), 9 deletions(-)
+
+diff --git a/crates/plannotator-tui/src/review/tests/look.rs b/crates/plannotator-tui/src/review/tests/look.rs
+index 2605bc0..75482da 100644
+--- a/crates/plannotator-tui/src/review/tests/look.rs
++++ b/crates/plannotator-tui/src/review/tests/look.rs
+@@ -10,7 +10,6 @@
+ use ratatui::buffer::Buffer;
+ use ratatui::style::Color;
+ 
+-use super::whole_flow::settle_whole;
+ use super::*;
+ use crate::review::diff::{Diff, Progress};
+ 
+@@ -23,6 +22,21 @@ fn buffer(screen: &mut Screen) -> Buffer {
+     terminal.backend().buffer().clone()
+ }
+ 
++/// Tick and draw `screen` at 160×40 until `ready` holds, then return a frame drawn after it.
++fn ready_buffer(screen: &mut Screen, ready: impl Fn(&Screen) -> bool) -> Buffer {
++    let started = Instant::now();
++    loop {
++        screen.tick().expect("tick");
++        let done = ready(screen);
++        let buf = buffer(screen);
++        if done {
++            return buf;
++        }
++        assert!(started.elapsed() < Duration::from_secs(10), "the viewer never got ready");
++        std::thread::sleep(Duration::from_millis(10));
++    }
++}
++
+ /// Every cell's symbol, foreground and background, row by row.
+ fn cells(buffer: &Buffer) -> Vec<Vec<(String, Color, Color)>> {
+     let width = buffer.area.width;
+@@ -53,12 +67,12 @@ fn the_diff_leaves_context_and_empty_rows_to_the_terminal_background() {
+     // Two files, so the viewer shows its file list.
+     fixture.write("notes.txt", "changed\n");
+     let mut screen = fixture.open();
+-    let buffer = buffer(&mut screen);
+-    // A plain context line and the file list: no background, and plain text in the
+-    // terminal's own colour.
++    let buffer = ready_buffer(&mut screen, |s| s.diff.progress() == Progress::Ready);
++    // A context line and the file list keep the terminal's own background even after syntax
++    // colouring paints the code's foregrounds.
+     let context = row(&buffer, "def add(a, b):");
+     assert!(context.iter().all(|(_, _, bg)| *bg == Color::Reset), "{context:?}");
+-    assert!(context.iter().any(|(s, fg, _)| s != " " && *fg == Color::Reset), "{context:?}");
++    assert!(context.iter().any(|(s, fg, _)| s != " " && matches!(fg, Color::Rgb(..))), "{context:?}");
+     let files = row(&buffer, "Files");
+     assert!(files.iter().all(|(_, _, bg)| *bg == Color::Reset), "{files:?}");
+     // A changed line keeps its tint.
+@@ -72,17 +86,22 @@ fn the_whole_file_view_leaves_its_lines_and_empty_rows_to_the_terminal_backgroun
+     let mut screen = fixture.open();
+     at(&mut screen, 9);
+     keys(&mut screen, "o");
+-    settle_whole(&mut screen);
+-    let buffer = buffer(&mut screen);
++    let buffer = ready_buffer(&mut screen, |s| {
++        matches!(
++            s.whole.as_ref().map(|w| &w.view),
++            Some(crate::review::whole::View::Shown { diff, .. })
++                if diff.files_shown() == 1 && diff.progress() == Progress::Ready
++        )
++    });
+     let rows = cells(&buffer);
+     let text =
+         |cells: &[(String, Color, Color)]| cells.iter().map(|(s, _, _)| s.as_str()).collect::<String>();
+     assert!(text(&rows[0]).starts_with(" Whole file · new · app.py "), "{:?}", text(&rows[0]));
+     // Below the header and the file's heading, everything the view draws: the file's lines,
+     // changed or not, and the rows under its last line.
+     let last = row(&buffer, "print(add(1, 2))");
+     assert!(last.iter().all(|(_, _, bg)| *bg == Color::Reset), "{last:?}");
+-    assert!(last.iter().any(|(s, fg, _)| s != " " && *fg == Color::Reset), "{last:?}");
++    assert!(last.iter().any(|(s, fg, _)| s != " " && matches!(fg, Color::Rgb(..))), "{last:?}");
+     let footer = rows.len() - 3;
+     let below = rows.iter().position(|r| text(r).contains("print(add(1, 2))")).expect("last line") + 1;
+     assert!(below < footer, "the file is shorter than the screen");
+diff --git a/crates/plannotator-tui/tests/rex_hc_review.rs b/crates/plannotator-tui/tests/rex_hc_review.rs
+index 890d795..f7babf6 100644
+--- a/crates/plannotator-tui/tests/rex_hc_review.rs
++++ b/crates/plannotator-tui/tests/rex_hc_review.rs
+@@ -5,6 +5,8 @@
+ #![cfg(unix)]
+ #![allow(clippy::expect_used, reason = "tests assert by panicking")]
+ 
++use std::ffi::OsString;
++use std::os::unix::fs::PermissionsExt as _;
+ use std::path::{Path, PathBuf};
+ use std::process::{Command, Output, Stdio};
+ 
+@@ -78,13 +80,38 @@ fn repo(root: &Path) -> PathBuf {
+     repo
+ }
+ 
++/// The directory of `tool` on the inherited `PATH`.
++fn tool_dir(tool: &str) -> Option<PathBuf> {
++    let paths = std::env::var_os("PATH")?;
++    std::env::split_paths(&paths).find(|dir| {
++        std::fs::metadata(dir.join(tool))
++            .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
++    })
++}
++
++/// Fakes first, then the directories of `git` and `cat` from the inherited `PATH` (for sandboxes
++/// where neither lives in `/usr/bin`), then `/usr/bin:/bin`.
++fn test_path(fake: &Path) -> OsString {
++    let mut dirs = vec![fake.to_path_buf()];
++    for dir in tool_dir("git")
++        .into_iter()
++        .chain(tool_dir("cat"))
++        .chain([PathBuf::from("/usr/bin"), PathBuf::from("/bin")])
++    {
++        if !dirs.contains(&dir) {
++            dirs.push(dir);
++        }
++    }
++    std::env::join_paths(dirs).expect("join PATH")
++}
++
+ /// Run the binary with the fakes first on `PATH` and the agent working in `folder`.
+ fn plannotator(root: &Path, fake: &Path, folder: &Path, args: &[&str]) -> Output {
+     Command::new(env!("CARGO_BIN_EXE_plannotator-tui"))
+         .args(args)
+         .current_dir(root)
+         .stdin(Stdio::null())
+-        .env("PATH", format!("{}:/usr/bin:/bin", fake.display()))
++        .env("PATH", test_path(fake))
+         .env("FAKE_LOG", fake.join("calls.log"))
+         .env("FAKE_CWD", folder)
+         .env("REX_BIN_DIR", fake)
