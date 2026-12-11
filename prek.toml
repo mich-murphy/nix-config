@@ -52,8 +52,8 @@ hooks = [
 repo = "local"
 hooks = [
   {
-    id = "no-comments",
-    name = "no comments (ast-grep)",
+    id = "ast-grep",
+    name = "ast-grep rules",
     language = "system",
     entry = "nix shell --inputs-from . nixpkgs#ast-grep --command ast-grep scan --config config/ast-grep/sgconfig.yml",
     types_or = ["nix", "shell", "yaml", "lua"],
