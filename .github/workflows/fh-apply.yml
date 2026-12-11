@@ -1,0 +1,73 @@
+name: fh-apply
+
+on:
+  push:
+    branches: ['test/fh-apply']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      ref: ${{ steps.publish.outputs.flakeref_exact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04 # v3.24.5
+      - uses: DeterminateSystems/flakehub-cache-action@208b5513a5ebfdf1a10edbd6024fab3b403b66da # v3.24.5
+        with:
+          use-gha-cache: false
+      - name: Build dev-01's home configuration
+        run: |
+          start=$(date +%s)
+          nix build --print-build-logs --no-link --print-out-paths '.#homeConfigurations."dev@dev-01".activationPackage'
+          echo "RESULT build seconds=$(( $(date +%s) - start ))"
+      - name: Publish to FlakeHub with output paths
+        id: publish
+        uses: DeterminateSystems/flakehub-push@e001ee821cdb763ef120c01f1048bfb2f938bb9c # v7
+        with:
+          name: mich-murphy/nix-config-fhapply-test
+          visibility: private
+          rolling: true
+          include-output-paths: true
+      - name: Show the published reference
+        env:
+          REF: ${{ steps.publish.outputs.flakeref_exact }}
+        run: echo "RESULT ref=$REF"
+
+  apply:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04 # v3.24.5
+      - name: Create a dev user like dev-01's
+        run: sudo useradd --create-home --home-dir /home/dev --shell /bin/bash dev
+      - name: fh apply home-manager as dev
+        env:
+          REF: ${{ needs.publish.outputs.ref }}
+        run: |
+          fh=$(nix build --no-link --print-out-paths nixpkgs#fh)/bin/fh
+          echo "RESULT fh=$fh ref=$REF"
+          for attr in 'homeConfigurations.dev@dev-01' 'homeConfigurations."dev@dev-01"'; do
+            start=$(date +%s)
+            if sudo -u dev -H env PATH="$PATH" "$fh" apply home-manager --use-scoped-token=never "$REF#$attr"; then
+              echo "RESULT apply ok attr=$attr seconds=$(( $(date +%s) - start ))"
+              break
+            else
+              echo "RESULT apply failed attr=$attr seconds=$(( $(date +%s) - start ))"
+            fi
+          done
+      - name: What dev ended up with
+        if: always()
+        run: |
+          sudo -u dev -H bash -lc 'ls -la ~/.local/state/nix/profiles 2>&1 | tail -5; readlink ~/.local/state/home-manager/gcroots/current-home 2>&1' | sed 's/^/RESULT /'
+          nix path-info --sigs "$(sudo -u dev readlink -f /home/dev/.local/state/home-manager/gcroots/current-home 2>/dev/null || echo none)" 2>&1 | cut -c1-200 | sed 's/^/RESULT sigs /'
