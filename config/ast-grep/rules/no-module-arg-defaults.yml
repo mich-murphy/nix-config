@@ -1,0 +1,19 @@
+id: no-module-arg-defaults
+language: nix
+severity: error
+files:
+  - modules/**/*.nix
+  - hosts/**/*.nix
+message: Module arguments cannot rely on default values; the module system ignores them.
+note: Remove `? <default>` from the module parameter. Read `osConfig` or the module argument directly, or branch on `pkgs.stdenv.hostPlatform` instead.
+rule:
+  kind: formal
+  has:
+    field: default
+    regex: .
+  inside:
+    kind: formals
+    inside:
+      kind: function_expression
+      inside:
+        kind: source_code

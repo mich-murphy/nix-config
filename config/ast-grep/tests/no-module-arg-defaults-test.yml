@@ -1,0 +1,8 @@
+id: no-module-arg-defaults
+valid:
+  - "{ config, lib, pkgs, ... }: { }"
+  - "{ config, osConfig, ... }: { }"
+  - "{ pkgs, ... }:\nlet\n  helper = { x ? 1 }: x;\nin\n{ value = helper { }; }"
+invalid:
+  - "{ config, osConfig ? null, ... }: { }"
+  - "{ pkgs ? import <nixpkgs> { }, ... }: { }"
