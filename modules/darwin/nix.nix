@@ -11,7 +11,7 @@ in
     determinateNixd.garbageCollector.strategy = "automatic";
     customSettings = {
       substituters = [
-        "https://cache.nixos.org/?priority=30"
+        "https://cache.nixos.org?priority=30"
         "http://127.0.0.1:18765?priority=35"
         "https://cache.numtide.com?priority=45"
       ];
