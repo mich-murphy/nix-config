@@ -45,8 +45,6 @@ shift + alt - right : yabai -m window --swap east || yabai -m window --display e
 shift + alt - n : yabai -m window --display next --focus
 shift + alt - p : yabai -m window --display prev --focus
 
-# Alt+1 to Alt+5 switch desktops: Karabiner turns them into the macOS
-# Ctrl+number shortcuts. These move the window there and follow it.
 shift + alt - 1 : yabai -m window --space 1 --focus
 shift + alt - 2 : yabai -m window --space 2 --focus
 shift + alt - 3 : yabai -m window --space 3 --focus

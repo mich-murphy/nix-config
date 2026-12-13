@@ -6,8 +6,7 @@ repo = "builtin"
 hooks = [
   { id = "end-of-file-fixer" },
   { id = "mixed-line-ending", args = ["--fix=lf"] },
-  # A patch's blank context lines are a single space; stripping it breaks the patch.
-  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], exclude = '\.patch$' },
+  { id = "trailing-whitespace", name = "trim trailing whitespace (preserve patch context lines)", args = ["--markdown-linebreak-ext=md"], exclude = '\.patch$' },
 ]
 
 [[repos]]
