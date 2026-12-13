@@ -2,7 +2,7 @@ id: no-comments-shell
 language: bash
 severity: error
 message: Comments are banned; they go stale and agents copy them.
-note: Make the code say it instead. Rename, extract a function, put usage in the usage error, or delete the comment. Allowed - a shebang on the first line and shellcheck directives.
+note: 'Make the code say it instead. Rename, extract a function, put usage in the usage error, or delete the comment. Allowed - a shebang on the first line, or a scoped shellcheck disable with an inline reason (for example, "# shellcheck disable=SC2086 # intentional word splitting").'
 rule:
   kind: comment
   not:
@@ -10,4 +10,4 @@ rule:
       - all:
           - regex: '^#!'
           - nthChild: 1
-      - regex: '^#\s*shellcheck\s'
+      - regex: '^#\s*shellcheck\s+disable=SC\d+(,SC\d+)*\s+#\s*\S'
