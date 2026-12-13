@@ -414,17 +414,17 @@
         "nixpkgs": "nixpkgs_5"
       },
       "locked": {
-        "lastModified": 1797139648,
+        "lastModified": 1797164884,
         "narHash": "sha256-tOwGaHo3T1NRKQOsXWs2EaNSwEodeopyXfZ3AWlGRlM=",
         "owner": "mich-murphy",
         "repo": "skills",
-        "rev": "80a99886cb511e73741d576b12b6256df31e6c41",
+        "rev": "17db6fc28aee1b6ce5715f2cab8a5d0a06b12237",
         "type": "github"
       },
       "original": {
         "owner": "mich-murphy",
         "repo": "skills",
-        "rev": "80a99886cb511e73741d576b12b6256df31e6c41",
+        "rev": "17db6fc28aee1b6ce5715f2cab8a5d0a06b12237",
         "type": "github"
       }
     },
