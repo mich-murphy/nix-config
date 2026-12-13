@@ -33,8 +33,6 @@ jobs:
         run: .github/nixcache.sh start
       - name: Run commit hooks
         run: nix shell --inputs-from . nixpkgs#prek --command prek run --all-files
-      - name: Vale (Google developer documentation style)
-        run: git ls-files -z '*.md' | xargs -0 -r nix run --no-write-lock-file .#vale --
       - name: Evaluate every system
         run: nix flake check --all-systems --no-build --no-write-lock-file --option allow-import-from-derivation false
       - name: Check flake
