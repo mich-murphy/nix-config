@@ -381,6 +381,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_5": {
+      "locked": {
+        "lastModified": 1797024251,
+        "narHash": "sha256-9VCZAHS3oQT7vzDKhjNkBHUmtvBx/83xRaDsR0+qYyc=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "5845f98838c97f955775009bea141c8e442b692c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "darwin": "darwin",
@@ -389,7 +405,27 @@
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nixpkgs": "nixpkgs_4",
+        "skills": "skills",
         "tokyonight": "tokyonight"
+      }
+    },
+    "skills": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_5"
+      },
+      "locked": {
+        "lastModified": 1797164884,
+        "narHash": "sha256-tOwGaHo3T1NRKQOsXWs2EaNSwEodeopyXfZ3AWlGRlM=",
+        "owner": "mich-murphy",
+        "repo": "skills",
+        "rev": "17db6fc28aee1b6ce5715f2cab8a5d0a06b12237",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mich-murphy",
+        "repo": "skills",
+        "rev": "17db6fc28aee1b6ce5715f2cab8a5d0a06b12237",
+        "type": "github"
       }
     },
     "systems": {

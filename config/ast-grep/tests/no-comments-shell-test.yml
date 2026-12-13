@@ -2,7 +2,8 @@ id: no-comments-shell
 valid:
   - "echo hi"
   - "#!/usr/bin/env bash\nset -euo pipefail"
-  - "# shellcheck disable=SC2086\necho $x"
+  - "# shellcheck disable=SC2086 # intentional word splitting\necho $x"
+  - "# shellcheck disable=SC2086,SC2046 # intentional word splitting\necho $(foo)"
   - "echo '# not a comment'"
   - "echo \"a#b\""
 invalid:
@@ -10,3 +11,7 @@ invalid:
   - "echo hi # trailing"
   - "echo hi\n#!/bin/sh"
   - "#!/bin/sh\n# prose after the shebang\necho hi"
+  - "# shellcheck disable=SC2086\necho $x"
+  - "# shellcheck disable=SC2086 #\necho $x"
+  - "# shellcheck disable=all # ignore everything\necho $x"
+  - "# shellcheck prose disguised as directive\necho hi"

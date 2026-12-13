@@ -16,5 +16,4 @@ window-theme = dark
 window-padding-x = 10
 confirm-close-surface = false
 
-# Preserve Ctrl+Shift+L as a distinct key inside Herdr and shells.
 keybind = ctrl+shift+key_l=csi:24~

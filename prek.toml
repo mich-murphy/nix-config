@@ -6,8 +6,7 @@ repo = "builtin"
 hooks = [
   { id = "end-of-file-fixer" },
   { id = "mixed-line-ending", args = ["--fix=lf"] },
-  # A patch's blank context lines are a single space; stripping it breaks the patch.
-  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], exclude = '\.patch$' },
+  { id = "trailing-whitespace", name = "trim trailing whitespace (preserve patch context lines)", args = ["--markdown-linebreak-ext=md"], exclude = '\.patch$' },
 ]
 
 [[repos]]
@@ -30,7 +29,7 @@ hooks = [
   },
   {
     id = "vale",
-    name = "vale (Google style)",
+    name = "vale: fix the flagged text to match the Google developer documentation style (CI enforces this)",
     language = "system",
     entry = "nix shell .#vale --command vale",
     types = ["markdown"],
@@ -64,6 +63,35 @@ hooks = [
     language = "pygrep",
     entry = "ast-grep-ignore",
     types_or = ["nix", "shell", "yaml", "lua"],
+  },
+  {
+    id = "no-comments-config",
+    name = "no comments in TOML, Ghostty, skhd, or gitignore (make the config say it or delete the comment)",
+    language = "pygrep",
+    entry = "^([^\"'#\\n]|\"([^\"\\\\]|\\\\.)*\"|'[^']*')*#",
+    files = '(\.toml$|^config/(ghostty/config|skhd/skhdrc)$|^\.gitignore$)',
+  },
+  {
+    id = "no-comments-ini",
+    name = "no comments in INI files (make the config say it or delete the comment)",
+    language = "pygrep",
+    entry = '^[ \t]*[#;]|[ \t][#;]',
+    files = '\.ini$',
+  },
+  {
+    id = "no-comments-markdown",
+    name = "no HTML or lint-suppression comments in Markdown (remove <!-- ... --> and fix the lint instead)",
+    language = "pygrep",
+    entry = "<!--",
+    types = ["markdown"],
+  },
+  {
+    id = "no-unlinked-todo",
+    name = "no TODO/FIXME/XXX without an issue link (add #123 or https://... or delete)",
+    language = "pygrep",
+    entry = '\b(?:[T]ODO|[F]IXME|[X]XX)\b(?!.*(?:#\d+|https?://))',
+    exclude_types = ["markdown"],
+    exclude = '^(overlays/patches/|flake\.lock$|LICENSE$)',
   },
   {
     id = "ast-grep-rule-tests",
