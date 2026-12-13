@@ -19,7 +19,7 @@ modules/darwin/    nix-darwin modules for the Macs
 modules/home/      Home Manager modules for every host
 modules/home/mac/  Home Manager modules that only a Mac's home.nix imports
 pkgs/<name>/       packages that nixpkgs lacks, added by overlays/additions.nix
-overlays/          modifications.nix patches Pi and JankyBorders from patches/<package>/
+overlays/          modifications.nix and patches/<package>/ for local overrides
 config/            application files that modules link or read
 ```
 
@@ -177,23 +177,11 @@ To see which revision each host runs:
 
 ## Checks
 
-`prek run --all-files` runs nixfmt, nixf-diagnose, the ast-grep no-comments
-rules and their tests, markdownlint, Vale, zizmor, and file hygiene hooks.
-`nix flake check` builds the checks for the current system. The Mac never
-builds Linux.
-
-| Check | Verifies |
-| --- | --- |
-| `mut1ny-system` | the Mac builds, with its Home Manager generation |
-| `mut1ny-links`, `dev-01-links` | each live link points at a file in this repository or the skills clone |
-| `mut1ny-github-accounts` | `ssh -G` picks the right account's key for each GitHub host |
-| `deploy-schema`, `deploy-activate` | deploy-rs accepts the dev-01 node |
-| `dev-01-deploy-profile` | the profile that deploy-rs copies builds, so CI signs it |
-| `moshi-hook-version`, `plannotator-tui-version`, `namespace-devbox-version` | each package builds and reports its version |
-
-On a pull request, CI runs the commit hooks, evaluates every host, and builds
-the Linux checks. On a push to `main`, CI builds every check on macOS and
-Linux, signs and caches it, then deploys dev-01.
+Run `prek run --all-files` for the hooks in `prek.toml`, and `nix flake check`
+for the current system's checks in `flake.nix`. The Mac never builds Linux.
+CI runs the hooks, evaluates every host, and builds every check in
+`.github/workflows/check.yml`; pushes to `main` also sign, cache, and deploy
+dev-01.
 
 ## Live configuration
 
