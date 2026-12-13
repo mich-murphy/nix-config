@@ -13,6 +13,7 @@
     llm-agents.url = "github:numtide/llm-agents.nix";
     tokyonight.url = "github:folke/tokyonight.nvim";
     tokyonight.flake = false;
+    skills.url = "github:mich-murphy/skills/80a99886cb511e73741d576b12b6256df31e6c41";
   };
 
   outputs =
@@ -251,13 +252,7 @@
             namespace-devbox
             nixcache
             ;
-          vale = pkgsFor.${system}.vale.withStyles (s: [
-            s.google
-            (pkgsFor.${system}.runCommand "vale-style-nixconfig" { } ''
-              mkdir -p $out/share/vale/styles
-              cp -R ${./config/vale/NixConfig} $out/share/vale/styles/NixConfig
-            '')
-          ]);
+          inherit (inputs.skills.packages.${system}) vale;
         }
         // lib.optionalAttrs pkgsFor.${system}.stdenv.hostPlatform.isDarwin {
           inherit (pkgsFor.${system}) jankyborders;

@@ -29,7 +29,7 @@ hooks = [
   },
   {
     id = "vale",
-    name = "vale (Google style)",
+    name = "vale: fix the flagged text to match the Google developer documentation style (CI enforces this)",
     language = "system",
     entry = "nix shell .#vale --command vale",
     types = ["markdown"],
