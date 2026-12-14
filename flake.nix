@@ -241,6 +241,7 @@
         system:
         {
           inherit (pkgsFor.${system})
+            bombadil
             moshi-hook
             plannotator-tui
             herdr-plugin-annotate
@@ -288,6 +289,7 @@
       checks = forAllSystems (
         system:
         {
+          bombadil-version = pkgsFor.${system}.bombadil.tests.version;
           moshi-hook-version = pkgsFor.${system}.moshi-hook.tests.version;
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
