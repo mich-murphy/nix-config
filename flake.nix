@@ -103,8 +103,11 @@
           while IFS= read -r -d "" link; do
             store_link=$(readlink "$link")
             [ -L "$store_link" ] || continue
-            found=$((found + 1))
             dest=$(readlink "$store_link")
+            if [[ $dest == ${builtins.storeDir}/* ]]; then
+              continue
+            fi
+            found=$((found + 1))
             if [[ $dest == "$skills" || $dest == "$skills"/* ]]; then
               continue
             fi
