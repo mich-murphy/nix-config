@@ -1,4 +1,4 @@
-From 2cc090c045affbb1f85991dac0da8ac55973dbe5 Mon Sep 17 00:00:00 2001
+From 188e7e6fdf2727c0df7255e37045962a0292d5ae Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:25:56 +1100
 Subject: [PATCH] feat(theme): colour roles for code blocks, links and quotes
@@ -15,7 +15,7 @@ Links and block quotes had fixed colours, and code blocks shared the code role w
  7 files changed, 88 insertions(+), 5 deletions(-)
 
 diff --git a/README.md b/README.md
-index c5a2a26..87f221f 100644
+index 7cf4b92..7b4998f 100644
 --- a/README.md
 +++ b/README.md
 @@ -632,6 +632,9 @@ # ~/.config/plannotator-tui/config.toml
@@ -211,15 +211,15 @@ index 2a35627..1fd4bb3 100644
      fn the_dark_palette_is_unchanged() {
          assert_eq!(DARK.block_bg, Color::Indexed(236));
 diff --git a/docs/decisions.md b/docs/decisions.md
-index 142bb3b..f15243e 100644
+index 0ce3783..39f12bd 100644
 --- a/docs/decisions.md
 +++ b/docs/decisions.md
-@@ -635,3 +635,13 @@ ## 20. A session with no reply yet is a page, not the screen (2026-12-03)
- both cases are errors; `--print` prints nothing and exits 0. Hermes and OpenCode name a shared
- database, so a missing one stays an error. The page is an ordinary transient document: notes
- on it are possible and Send would send them, as on a folder's placeholder page.
+@@ -702,3 +702,13 @@ ## 21. A review tells the terminal how to bring it back (2026-12-04)
+ Out of scope: scroll and cursor position, resuming `last`, and carrying the delivery target
+ across a restart. After a restart Send falls back to the deliver command, then the clipboard,
+ and the agent picker can aim it again.
 +
-+## 21. Colour roles for code blocks, links and quotes (2026-11-30)
++## 22. Colour roles for code blocks, links and quotes (2026-11-30)
 +
 +Local patch, not upstream. Links and block quotes had fixed ANSI colours in `layout.rs`, and
 +`code` coloured inline code and code blocks alike, so a `[colors]` theme could not give

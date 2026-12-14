@@ -1,4 +1,4 @@
-From adda8f089aebbd0a19d1bb31e1798ed935b01ea2 Mon Sep 17 00:00:00 2001
+From fbbcafc56426f2d784658fbed3b604dde7f9a829 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:29:53 +1100
 Subject: [PATCH] feat(render): fenced mermaid blocks drawn as text with [ui]
@@ -24,7 +24,7 @@ A top-level mermaid fence is drawn by boxmaid (pinned =0.1.1) as box-drawing tex
  create mode 100644 samples/diagrams.md
 
 diff --git a/Cargo.lock b/Cargo.lock
-index 2a2a802..e5ca5d1 100644
+index 6606f60..1f180e9 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -204,6 +204,15 @@ version = "0.2.4"
@@ -44,7 +44,7 @@ index 2a2a802..e5ca5d1 100644
  name = "bstr"
  version = "1.13.1"
 @@ -1622,6 +1631,7 @@ name = "plannotator-tui"
- version = "0.18.1"
+ version = "0.21.1"
  dependencies = [
   "anyhow",
 + "boxmaid",
@@ -52,7 +52,7 @@ index 2a2a802..e5ca5d1 100644
   "diffs-syntect",
   "diffs-two-face",
 diff --git a/README.md b/README.md
-index 87f221f..8bc3f46 100644
+index 7b4998f..d772e03 100644
 --- a/README.md
 +++ b/README.md
 @@ -665,6 +665,19 @@ # ~/.config/plannotator-tui/config.toml
@@ -76,10 +76,10 @@ index 87f221f..8bc3f46 100644
  and a narrower pane still narrows it:
  
 diff --git a/crates/plannotator-tui/Cargo.toml b/crates/plannotator-tui/Cargo.toml
-index 80e6fcd..529c0b3 100644
+index c7b8883..4a2ced6 100644
 --- a/crates/plannotator-tui/Cargo.toml
 +++ b/crates/plannotator-tui/Cargo.toml
-@@ -38,6 +38,9 @@ two-face = { package = "diffs-two-face", version = "0.1.0", default-features = f
+@@ -40,6 +40,9 @@ two-face = { package = "diffs-two-face", version = "0.1.0", default-features = f
  # OSC 11 by hand is forty lines and a dozen terminal quirks; this reads the reply off its own
  # tty handle, so it cannot race the event loop's reader. Three small crates, one author.
  terminal-colorsaurus = "1.0.3"
@@ -151,10 +151,10 @@ index 2ca8382..19bf381 100644
 +    assert!(original.contains("flowchart LR") && !original.contains('─'), "{original}");
 +}
 diff --git a/crates/plannotator-tui/src/cli.rs b/crates/plannotator-tui/src/cli.rs
-index c8eed9d..eb63612 100644
+index 74b53c3..5cba260 100644
 --- a/crates/plannotator-tui/src/cli.rs
 +++ b/crates/plannotator-tui/src/cli.rs
-@@ -640,6 +640,7 @@ pub(crate) fn with_terminal<T>(
+@@ -658,6 +658,7 @@ pub(crate) fn with_terminal<T>(
          &config.colors,
      );
      crate::doc::install(config.ui.blocks);
@@ -198,11 +198,11 @@ index 7232c7b..c73721a 100644
          let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/diagram.rs b/crates/plannotator-tui/src/diagram.rs
 new file mode 100644
-index 0000000..aba6fab
+index 0000000..1ac5464
 --- /dev/null
 +++ b/crates/plannotator-tui/src/diagram.rs
 @@ -0,0 +1,103 @@
-+//! Fenced `mermaid` blocks drawn as box-drawing text by `boxmaid` (decision 22).
++//! Fenced `mermaid` blocks drawn as box-drawing text by `boxmaid` (decision 23).
 +//!
 +//! A diagram is drawn once, at the width its block is laid out for, and clipped like code on
 +//! a later resize. Its glyphs have no source characters, so every cell maps to the block's
@@ -464,7 +464,7 @@ index 7d53971..ec1a465 100644
              if top != Some(block.top) {
                  last_offset = None;
 diff --git a/crates/plannotator-tui/src/main.rs b/crates/plannotator-tui/src/main.rs
-index 651f669..3015236 100644
+index 080387d..1890d19 100644
 --- a/crates/plannotator-tui/src/main.rs
 +++ b/crates/plannotator-tui/src/main.rs
 @@ -8,6 +8,7 @@
@@ -476,15 +476,15 @@ index 651f669..3015236 100644
  mod doc_search;
  mod editor;
 diff --git a/docs/decisions.md b/docs/decisions.md
-index f15243e..2ddf79d 100644
+index 39f12bd..8d3a2c8 100644
 --- a/docs/decisions.md
 +++ b/docs/decisions.md
-@@ -645,3 +645,20 @@ ## 21. Colour roles for code blocks, links and quotes (2026-11-30)
+@@ -712,3 +712,20 @@ ## 22. Colour roles for code blocks, links and quotes (2026-11-30)
  line colour of a top-level code block (`Styles::code` when no fences are drawn) and of
  fenced code in a list or quote (`nested::restyle`). The `code-*` grammar roles sit on the
  spans and win over it. Left unset, `code-block` follows `code`, so nothing changes.
 +
-+## 22. Mermaid drawn as text with boxmaid (2026-11-30)
++## 23. Mermaid drawn as text with boxmaid (2026-11-30)
 +
 +Local patch, not upstream. A top-level fence whose info string starts with `mermaid` is drawn
 +by `boxmaid` (pinned `=0.1.1`) as box-drawing text in the `code-block` colour, and its laid
