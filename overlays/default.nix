@@ -1,7 +1,7 @@
-{ lib, llm-agents }:
+{ lib }:
 rec {
   additions = import ./additions.nix;
-  modifications = import ./modifications.nix { inherit llm-agents; };
+  modifications = import ./modifications.nix;
   default = lib.composeManyExtensions [
     additions
     modifications
