@@ -1,4 +1,4 @@
-From 71f31038958553bd766f03a88a2370397d601449 Mon Sep 17 00:00:00 2001
+From b6a9a7ef0e7bcbd959545eeea72214254d0a64d2 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Fri, 11 Dec 2026 14:49:40 +1100
 Subject: [PATCH] fix(test): wait for colouring in look tests and find git/cat
@@ -13,18 +13,18 @@ In rex_hc_review.rs, plannotator() hardcoded PATH to <fake>:/usr/bin:/bin, which
  2 files changed, 55 insertions(+), 9 deletions(-)
 
 diff --git a/crates/plannotator-tui/src/review/tests/look.rs b/crates/plannotator-tui/src/review/tests/look.rs
-index 2605bc0..75482da 100644
+index 522f56d..4c872e9 100644
 --- a/crates/plannotator-tui/src/review/tests/look.rs
 +++ b/crates/plannotator-tui/src/review/tests/look.rs
-@@ -10,7 +10,6 @@
+@@ -12,7 +12,6 @@
  use ratatui::buffer::Buffer;
  use ratatui::style::Color;
  
 -use super::whole_flow::settle_whole;
  use super::*;
+ use crate::config::review::{DiffTheme, ReviewConfig};
  use crate::review::diff::{Diff, Progress};
- 
-@@ -23,6 +22,21 @@ fn buffer(screen: &mut Screen) -> Buffer {
+@@ -27,6 +26,21 @@ fn buffer(screen: &mut Screen) -> Buffer {
      terminal.backend().buffer().clone()
  }
  
@@ -46,7 +46,7 @@ index 2605bc0..75482da 100644
  /// Every cell's symbol, foreground and background, row by row.
  fn cells(buffer: &Buffer) -> Vec<Vec<(String, Color, Color)>> {
      let width = buffer.area.width;
-@@ -53,12 +67,12 @@ fn the_diff_leaves_context_and_empty_rows_to_the_terminal_background() {
+@@ -57,12 +71,12 @@ fn the_diff_leaves_context_and_empty_rows_to_the_terminal_background() {
      // Two files, so the viewer shows its file list.
      fixture.write("notes.txt", "changed\n");
      let mut screen = fixture.open();
@@ -63,7 +63,7 @@ index 2605bc0..75482da 100644
      let files = row(&buffer, "Files");
      assert!(files.iter().all(|(_, _, bg)| *bg == Color::Reset), "{files:?}");
      // A changed line keeps its tint.
-@@ -72,17 +86,22 @@ fn the_whole_file_view_leaves_its_lines_and_empty_rows_to_the_terminal_backgroun
+@@ -76,17 +90,22 @@ fn the_whole_file_view_leaves_its_lines_and_empty_rows_to_the_terminal_backgroun
      let mut screen = fixture.open();
      at(&mut screen, 9);
      keys(&mut screen, "o");

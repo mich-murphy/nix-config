@@ -1,4 +1,4 @@
-From fbbcafc56426f2d784658fbed3b604dde7f9a829 Mon Sep 17 00:00:00 2001
+From 0d445485df86046aaeac99e9d4b7f34fd8fda6e3 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:29:53 +1100
 Subject: [PATCH] feat(render): fenced mermaid blocks drawn as text with [ui]
@@ -24,7 +24,7 @@ A top-level mermaid fence is drawn by boxmaid (pinned =0.1.1) as box-drawing tex
  create mode 100644 samples/diagrams.md
 
 diff --git a/Cargo.lock b/Cargo.lock
-index 6606f60..1f180e9 100644
+index a93129c..ab33371 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -204,6 +204,15 @@ version = "0.2.4"
@@ -43,8 +43,8 @@ index 6606f60..1f180e9 100644
  [[package]]
  name = "bstr"
  version = "1.13.1"
-@@ -1622,6 +1631,7 @@ name = "plannotator-tui"
- version = "0.21.1"
+@@ -1623,6 +1632,7 @@ name = "plannotator-tui"
+ version = "0.23.0"
  dependencies = [
   "anyhow",
 + "boxmaid",
@@ -52,7 +52,7 @@ index 6606f60..1f180e9 100644
   "diffs-syntect",
   "diffs-two-face",
 diff --git a/README.md b/README.md
-index 7b4998f..d772e03 100644
+index 2d00d5f..463a47b 100644
 --- a/README.md
 +++ b/README.md
 @@ -665,6 +665,19 @@ # ~/.config/plannotator-tui/config.toml
@@ -76,7 +76,7 @@ index 7b4998f..d772e03 100644
  and a narrower pane still narrows it:
  
 diff --git a/crates/plannotator-tui/Cargo.toml b/crates/plannotator-tui/Cargo.toml
-index c7b8883..4a2ced6 100644
+index 6973626..a105e3f 100644
 --- a/crates/plannotator-tui/Cargo.toml
 +++ b/crates/plannotator-tui/Cargo.toml
 @@ -40,6 +40,9 @@ two-face = { package = "diffs-two-face", version = "0.1.0", default-features = f
@@ -111,10 +111,10 @@ index bbf77cc..a98bd59 100644
              && self.ui.copy_on_select
              && let Some(text) = source.get(range.clone())
 diff --git a/crates/plannotator-tui/src/app/tests.rs b/crates/plannotator-tui/src/app/tests.rs
-index 2ca8382..19bf381 100644
+index 6ac9d99..3fbd47a 100644
 --- a/crates/plannotator-tui/src/app/tests.rs
 +++ b/crates/plannotator-tui/src/app/tests.rs
-@@ -1656,3 +1656,35 @@ fn ctrl_p_in_a_reply_review_still_picks_another_reply() {
+@@ -1663,3 +1663,35 @@ fn ctrl_p_in_a_reply_review_still_picks_another_reply() {
      app.handle_event(&Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL))).expect("ctrl+p");
      assert_eq!(app.mode, Mode::Pick);
  }
@@ -163,7 +163,7 @@ index 74b53c3..5cba260 100644
      // From here a code review's git runs in the background, off the terminal.
      plannotator_tui_review::children::screen_taken(true);
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index 7232c7b..c73721a 100644
+index 4b7469d..d8e8c90 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
 @@ -64,6 +64,8 @@ pub(crate) struct UiConfig {
@@ -183,7 +183,7 @@ index 7232c7b..c73721a 100644
          }
      }
  }
-@@ -538,6 +541,12 @@ fn code_block_link_and_quote_roles_are_read_and_printed_back() {
+@@ -565,6 +568,12 @@ fn code_block_link_and_quote_roles_are_read_and_printed_back() {
          assert_eq!(Config::parse(&shown).expect("reparses"), config);
      }
  
