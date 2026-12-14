@@ -238,6 +238,12 @@ into a working copy, so an edit applies without a switch.
 | llama-server | `~/Library/Logs/llama-server.log` |
 | nixcache | `~/Library/Logs/nixcache.log` |
 
+`mo clean` deletes everything in `~/Library/Logs`, including a log that a
+running agent still has open. `modules/home/mac/mole.nix` adds each launchd
+agent's log to Mole's whitelist, so a new agent's log is protected without
+another edit. Because Nix manages the whitelist, edit that module instead of
+running `mo clean --whitelist`.
+
 ## Choose where a package goes
 
 | Put it in | When it's |
