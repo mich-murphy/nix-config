@@ -261,13 +261,10 @@ nix eval --raw .#darwinConfigurations.mut1ny.config.homebrew.brewfile |
 | Package | Patch directory | Upstream base | Build after refresh |
 | --- | --- | --- | --- |
 | JankyBorders | `overlays/patches/jankyborders` | tag `v1.9.0` of `FelixKratz/JankyBorders` | `make`, then `nix build .#jankyborders` |
-| Pi | `overlays/patches/pi` | `@earendil-works/pi-coding-agent` 1.10.0 from `npm pack`, committed as a base | `nix build .#pi` |
 | plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.18.1` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
 
 Each patch is one `git format-patch` commit, listed in apply order in the Nix
-file. `oauth-expiry.patch` ports
-[zhiwuyazhe-fjr/pi@76acc1f](https://github.com/zhiwuyazhe-fjr/pi/commit/76acc1f4012f8889a85da17217f3079ab4c7807f)
-for [Pi issue 12588](https://github.com/earendil-works/pi/issues/12588).
+file.
 
 When an update bumps a patched package, evaluation stops at the version
 assertion. To refresh the patches:
@@ -296,8 +293,6 @@ assertion. To refresh the patches:
    `mermaid-diagrams.patch` changes `Cargo.lock`.
 
 Once upstream has every fix, delete the overlay entry and the patch directory.
-For Pi, also set `programs.pi-coding-agent.package` in `modules/home/agents.nix`
-back to `agentPkgs.pi`.
 
 ## Services
 

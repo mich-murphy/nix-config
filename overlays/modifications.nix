@@ -1,20 +1,4 @@
-{ llm-agents }:
 final: prev: {
-  pi =
-    let
-      upstream = llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
-    in
-    assert final.lib.assertMsg (upstream.version == "1.10.0") ''
-      overlays/modifications.nix: llm-agents.nix now has Pi ${upstream.version}.
-      Check that oauth-expiry.patch still applies and update the version here
-      (README.md, Update patched packages).
-    '';
-    upstream.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [
-        ./patches/pi/oauth-expiry.patch
-      ];
-    });
-
   jankyborders =
     assert final.lib.assertMsg (prev.jankyborders.version == "1.9.0") ''
       overlays/modifications.nix: nixpkgs now has JankyBorders ${prev.jankyborders.version},

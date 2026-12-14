@@ -176,7 +176,7 @@ in
 
   programs.pi-coding-agent = {
     enable = true;
-    package = pkgs.pi;
+    package = agentPkgs.pi;
     extraPackages = [ pkgs.nodejs ];
     mutableSettings = true;
     settings = {
