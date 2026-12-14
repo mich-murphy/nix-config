@@ -25,13 +25,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "plannotator-tui";
-  version = "0.21.1";
+  version = "0.23.0";
 
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "plannotator-tui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-YsHtxpg1KRNYwEqdu9NNfXpj2Jq0l7CMDljyjeRlecc=";
+    hash = "sha256-vRDvSlLJ7Hs9gnHnz1GwuMOTiyBH9Sf2ZXBJQNHkYjE=";
   };
 
   cargoPatches = [
@@ -41,7 +41,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ../../overlays/patches/plannotator-tui/test-races.patch
   ];
 
-  cargoHash = "sha256-CQeZzGWQlViUOz/p2zMMa4U2iNAJ9I7NLZtHl1PCWLA=";
+  cargoHash = "sha256-jVjIFbMeLRCxopNQ9aH1aq3483pmLvdJp+14fnuq/t4=";
 
   cargoBuildFlags = [
     "-p"

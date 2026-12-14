@@ -1,4 +1,4 @@
-From 188e7e6fdf2727c0df7255e37045962a0292d5ae Mon Sep 17 00:00:00 2001
+From bc0b1adfa0564f9e84cd9755d0afc207d373d26d Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:25:56 +1100
 Subject: [PATCH] feat(theme): colour roles for code blocks, links and quotes
@@ -15,7 +15,7 @@ Links and block quotes had fixed colours, and code blocks shared the code role w
  7 files changed, 88 insertions(+), 5 deletions(-)
 
 diff --git a/README.md b/README.md
-index 7cf4b92..7b4998f 100644
+index 0659852..2d00d5f 100644
 --- a/README.md
 +++ b/README.md
 @@ -632,6 +632,9 @@ # ~/.config/plannotator-tui/config.toml
@@ -29,10 +29,10 @@ index 7cf4b92..7b4998f 100644
  search-current = "208"   # the match the cursor is on (black text by default); 214 on light
  ```
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index 1c94c19..7232c7b 100644
+index 3a5ad79..4b7469d 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
-@@ -525,6 +525,19 @@ fn colors_are_read_by_role_and_roundtrip() {
+@@ -552,6 +552,19 @@ fn colors_are_read_by_role_and_roundtrip() {
          assert_eq!(Config::parse(&text).expect("reparses"), config);
      }
  

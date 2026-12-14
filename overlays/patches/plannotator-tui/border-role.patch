@@ -1,4 +1,4 @@
-From ec6c454a46a502c3181d67c8e369bb0530c5737c Mon Sep 17 00:00:00 2001
+From dc19e4a14a0450e4e177cf8eac76ae756296fdd2 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:31:06 +1100
 Subject: [PATCH] feat(theme): a border role for tables, unfocused note bubbles
@@ -18,7 +18,7 @@ Table borders came from tui-markdown's default dark gray, and the unfocused note
  9 files changed, 44 insertions(+), 7 deletions(-)
 
 diff --git a/README.md b/README.md
-index d772e03..f0ce05d 100644
+index 463a47b..116db64 100644
 --- a/README.md
 +++ b/README.md
 @@ -635,6 +635,7 @@ # ~/.config/plannotator-tui/config.toml
@@ -30,10 +30,10 @@ index d772e03..f0ce05d 100644
  search-current = "208"   # the match the cursor is on (black text by default); 214 on light
  ```
 diff --git a/crates/plannotator-tui/src/app/draw.rs b/crates/plannotator-tui/src/app/draw.rs
-index ebe00fe..b47de72 100644
+index b73716c..d022586 100644
 --- a/crates/plannotator-tui/src/app/draw.rs
 +++ b/crates/plannotator-tui/src/app/draw.rs
-@@ -136,7 +136,7 @@ fn draw_tree(&self, frame: &mut Frame, area: Rect) {
+@@ -144,7 +144,7 @@ fn draw_tree(&self, frame: &mut Frame, area: Rect) {
          let Some(tree) = &self.tree else { return };
          let focused = self.focus == Focus::Tree;
          let border =
@@ -42,7 +42,7 @@ index ebe00fe..b47de72 100644
          let block = Block::default().borders(Borders::RIGHT).border_style(border);
          let inner = block.inner(area);
          frame.render_widget(block, area);
-@@ -399,7 +399,7 @@ fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
+@@ -407,7 +407,7 @@ fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
                  self.open.doc.overlaps(self.selected, placed.range)
              };
              let border =
@@ -52,10 +52,10 @@ index ebe00fe..b47de72 100644
              let sent = if self.is_file_review() && !self.open.store.is_pending(placed.annotation) {
                  " · sent"
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index c73721a..f6eab14 100644
+index d8e8c90..580ac77 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
-@@ -547,6 +547,14 @@ fn mermaid_diagrams_are_drawn_unless_turned_off() {
+@@ -574,6 +574,14 @@ fn mermaid_diagrams_are_drawn_unless_turned_off() {
          assert!(!Config::parse("[ui]\nmermaid = false\n").expect("parses").ui.mermaid);
      }
  
