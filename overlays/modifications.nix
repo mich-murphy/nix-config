@@ -4,7 +4,7 @@ final: prev: {
     let
       upstream = llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
     in
-    assert final.lib.assertMsg (upstream.version == "1.9.0") ''
+    assert final.lib.assertMsg (upstream.version == "1.10.0") ''
       overlays/modifications.nix: llm-agents.nix now has Pi ${upstream.version}.
       Check that oauth-expiry.patch still applies and update the version here
       (README.md, Update patched packages).
