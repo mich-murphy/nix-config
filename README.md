@@ -134,17 +134,26 @@ Create the runner's Tailscale workload identity under **Trust credentials** > **
 Store its client ID as the `TS_DEPLOY_CLIENT_ID` variable of the `dev-01`
 environment, which only `main` can use.
 
-### Deploy without CI
+### Deploy from dev-01 when CI is down
 
 The Mac can't evaluate dev-01, because Bombadil's build reads files it builds
-during evaluation. If CI is down, SSH to dev-01, check out a `main` commit whose
-`build` run finished, and run what deploy-rs runs there:
+during evaluation. If GitHub Actions is down, SSH to dev-01, check out a `main`
+commit, and run:
 
 ```sh
 profile=$(nix build --no-link --print-out-paths .#deploy.nodes.dev-01.profiles.home.path)
 nix-env -p ~/.local/state/nix/profiles/home --set "$profile"
 PROFILE=~/.local/state/nix/profiles/home ~/.local/state/nix/profiles/home/deploy-rs-activate
 ```
+
+This skips three things the `deploy` job does:
+
+- dev-01 doesn't check CI's signatures, because it builds the profile itself.
+- dev-01 can't reach CI's cache, so it builds anything that cache.nixos.org and
+  cache.numtide.com don't have.
+- Nothing rolls back a failed activation. To go back one generation, run
+  `nix-env -p ~/.local/state/nix/profiles/home --rollback`, then the last
+  command again.
 
 ## Make a change
 
@@ -172,8 +181,8 @@ To see which revision each host runs:
 - On dev-01, deploy-rs rolls back by itself if activation fails or isn't
   confirmed within 30 seconds. To undo a deploy that succeeded, revert the
   commit on `main`. If CI is down,
-  [deploy an earlier `main` commit without CI](#deploy-without-ci).
-  dev-01 refuses a commit that CI never built.
+  [deploy an earlier `main` commit from dev-01](#deploy-from-dev-01-when-ci-is-down).
+  The `deploy` job refuses a commit that CI never built.
 
 ## Checks
 
