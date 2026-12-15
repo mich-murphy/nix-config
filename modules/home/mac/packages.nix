@@ -5,7 +5,6 @@
     pkgs.doctl
     pkgs.namespace-cli
     pkgs.namespace-devbox
-    pkgs.mole-cleaner
   ];
 
   programs.neovim.extraPackages = [

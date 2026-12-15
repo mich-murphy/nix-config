@@ -7,6 +7,7 @@
     ./git.nix
     ./orbstack.nix
     ./packages.nix
+    ./mole.nix
     ./namespace.nix
   ];
 }
