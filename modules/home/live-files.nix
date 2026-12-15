@@ -16,17 +16,11 @@
     '';
   };
 
-  options.nixConfig.skills = lib.mkOption {
-    type = lib.types.str;
-    default = "${config.home.homeDirectory}/dev/skills";
-    description = ''
-      Absolute path of the mich-murphy/skills checkout, linked live into each
-      coding agent's skills directory.
-    '';
-  };
-
   config.lib.nixConfig.file =
     path:
+    assert lib.assertMsg (builtins.pathExists (
+      inputs.self + "/${path}"
+    )) "config.lib.nixConfig.file: ${path} is not a file in this repository";
     if config.nixConfig.checkout == null then
       inputs.self + "/${path}"
     else

@@ -8,6 +8,7 @@ host=100.68.2.17
 host_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOUCugJu/n0HygdLoC1mtaYvVuJN92ZVIn164lBOVjoc"
 
 fetch() {
+  nix eval --raw "$profile_attr.drvPath" >/dev/null
   nix build --out-link "$link" --max-jobs 0 "$profile_attr"
   echo "Checking signatures in the closure of $(readlink "$link")"
   nix store verify --no-contents --recursive --sigs-needed 1 "$link"

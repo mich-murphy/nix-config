@@ -11,6 +11,8 @@
     deploy-rs.inputs.flake-compat.follows = "";
     determinate.url = "https://flakehub.com/f/DeterminateSystems/determinate/3";
     llm-agents.url = "github:numtide/llm-agents.nix";
+    skills.url = "github:mich-murphy/skills";
+    skills.inputs.nixpkgs.follows = "nixpkgs";
     tokyonight.url = "github:folke/tokyonight.nvim";
     tokyonight.flake = false;
   };
@@ -90,41 +92,6 @@
         })
       ];
 
-      writableLinksCheck =
-        pkgs: host: home:
-        let
-          inherit (home.nixConfig) checkout skills;
-          roots = lib.concatStringsSep " or " (lib.optional (checkout != null) checkout ++ [ skills ]);
-        in
-        pkgs.runCommand "${host}-links" { } ''
-          skills=${lib.escapeShellArg skills}
-          checkout=${lib.escapeShellArg (toString checkout)}
-          found=0
-          while IFS= read -r -d "" link; do
-            store_link=$(readlink "$link")
-            [ -L "$store_link" ] || continue
-            found=$((found + 1))
-            dest=$(readlink "$store_link")
-            if [[ $dest == "$skills" || $dest == "$skills"/* ]]; then
-              continue
-            fi
-            if [[ -n $checkout && $dest == "$checkout"/* ]]; then
-              if [ ! -e "${self}/''${dest#"$checkout"/}" ]; then
-                echo "$link -> $dest does not exist in the repository"
-                exit 1
-              fi
-              continue
-            fi
-            echo "$link -> $dest is not in ${roots}"
-            exit 1
-          done < <(find ${home.home-files} -type l -print0)
-          if [ "$found" -eq 0 ]; then
-            echo "no writable links found"
-            exit 1
-          fi
-          echo "$found writable links point into ${roots}"
-          touch "$out"
-        '';
       githubAccountCheck =
         pkgs: host: home:
         let
@@ -218,20 +185,14 @@
           in
           {
             "${host}-system" = darwin.config.system.build.toplevel;
-            "${host}-links" = writableLinksCheck pkgsFor.aarch64-darwin host home;
             "${host}-github-accounts" = githubAccountCheck pkgsFor.aarch64-darwin host home;
           }
         ) self.darwinConfigurations;
 
-        x86_64-linux =
-          let
-            home = self.homeConfigurations."dev@dev-01".config;
-          in
-          {
-            dev-01-links = writableLinksCheck pkgsFor.x86_64-linux "dev-01" home;
-            dev-01-deploy-profile = self.deploy.nodes.dev-01.profiles.home.path;
-          }
-          // deployPkgs.deploy-rs.lib.deployChecks self.deploy;
+        x86_64-linux = {
+          dev-01-deploy-profile = self.deploy.nodes.dev-01.profiles.home.path;
+        }
+        // deployPkgs.deploy-rs.lib.deployChecks self.deploy;
       };
     in
     {

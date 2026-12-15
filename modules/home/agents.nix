@@ -8,15 +8,7 @@
 let
   agentPkgs = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   agentFile = config.lib.nixConfig.file "config/agents/AGENTS.md";
-  skills = config.nixConfig.skills;
-  skillNames = [
-    "bro"
-    "coordinator"
-    "create-verification"
-    "no-comments"
-    "show-me"
-  ];
-  liveLink = path: config.lib.file.mkOutOfStoreSymlink path;
+  skillPkgs = inputs.skills.packages.${pkgs.stdenv.hostPlatform.system};
   piThemeName = "tokyonight-night";
   upstreamPiTheme = lib.importJSON "${config.lib.tokyonight.extras}/pi/tokyonight_night.json";
   piTheme = lib.recursiveUpdate upstreamPiTheme {
@@ -34,27 +26,25 @@ let
 in
 {
   home.file = {
-    ".agents/skills".source = liveLink skills;
+    ".agents/skills".source = skillPkgs.default;
     ".claude/CLAUDE.md".source = agentFile;
     ".codex/AGENTS.md".source = agentFile;
     ".config/amp/AGENTS.md".source = agentFile;
     ".gemini/AGENTS.md".source = agentFile;
     ".pi/agent/AGENTS.md".source = agentFile;
+    "${config.programs.pi-coding-agent.configDir}/agents/comment-sicko.md".source =
+      "${skillPkgs.agents}/comment-sicko.md";
     "${config.programs.pi-coding-agent.configDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
-  }
-  // lib.listToAttrs (
-    map (name: {
-      name = ".claude/skills/${name}";
-      value.source = liveLink "${skills}/${name}";
-    }) skillNames
-  );
+  };
 
   programs.claude-code = {
     enable = true;
     package = agentPkgs.claude-code;
     mutableSettings = true;
+    skills = skillPkgs.default;
+    agents.comment-sicko = "${skillPkgs.agents}/comment-sicko.md";
     settings = {
       autoCompactEnabled = true;
       autoContinueAtUsageLimit = false;
@@ -172,7 +162,11 @@ in
 
   home.sessionVariables.AGY_CLI_DISABLE_AUTO_UPDATE = "true";
 
-  home.packages = [ agentPkgs.amp ];
+  home.packages = [
+    agentPkgs.amp
+    skillPkgs.bombadil
+    pkgs.snouty
+  ];
 
   programs.pi-coding-agent = {
     enable = true;
