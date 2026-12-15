@@ -37,13 +37,15 @@ in
     "${config.programs.pi-coding-agent.configDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
-  };
+  }
+  // lib.genAttrs' inputs.skills.lib.names (
+    name: lib.nameValuePair ".claude/skills/${name}" { source = "${skillPkgs.default}/${name}"; }
+  );
 
   programs.claude-code = {
     enable = true;
     package = agentPkgs.claude-code;
     mutableSettings = true;
-    skills = skillPkgs.default;
     agents.comment-sicko = "${skillPkgs.agents}/comment-sicko.md";
     settings = {
       autoCompactEnabled = true;
