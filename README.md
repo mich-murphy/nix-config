@@ -42,7 +42,6 @@ host.
 
    ```sh
    git clone https://github.com/mich-murphy/nix-config.git ~/dev/nix-config
-   git clone https://github.com/mich-murphy/skills.git ~/dev/skills
    git clone https://github.com/mich-murphy/neovim.git ~/.config/nvim
    ```
 
@@ -72,7 +71,6 @@ host.
 
    ```sh
    git -C ~/dev/nix-config remote set-url origin git@github.com:mich-murphy/nix-config.git
-   git -C ~/dev/skills remote set-url origin git@github.com:mich-murphy/skills.git
    git -C ~/.config/nvim remote set-url origin git@github.com:mich-murphy/neovim.git
    ```
 
@@ -97,8 +95,7 @@ dev-01:
 2. Create the `dev` user with home `/home/dev`. Install Tailscale and run
    `tailscale set --ssh`. dev-01 accepts SSH only from the tailnet, and the
    tailnet policy decides who can log in.
-3. Clone the skills and Neovim repositories to `~/dev/skills` and
-   `~/.config/nvim`.
+3. Clone the Neovim repository to `~/.config/nvim`.
 4. Create `~/.gitconfig-work`, the work Git identity that
    `hosts/dev-01/home.nix` includes. Create `~/businesscraft/.scratch`, which
    `TMPDIR` points to.
@@ -184,9 +181,10 @@ To see which revision each host runs:
 
 Run `prek run --all-files` for the hooks in `prek.toml`, and `nix flake check`
 for the current system's checks in `flake.nix`. The Mac never builds Linux.
-CI runs the hooks, evaluates every host, and builds every check in
-`.github/workflows/check.yml`; pushes to `main` also sign, cache, and deploy
-dev-01.
+CI runs the hooks, then evaluates and builds every check on a native runner
+for each system in `.github/workflows/check.yml`; pushes to `main` also sign,
+cache, and deploy dev-01. No runner evaluates another system's hosts, because
+Bombadil's build reads files it builds during evaluation.
 
 ## Live configuration
 
@@ -198,7 +196,6 @@ into a working copy, so an edit applies without a switch.
 | --- | --- | --- | --- |
 | Ghostty, Karabiner, Rex, skhd, llama-server presets | link into the checkout | not installed | in `config/` |
 | Herdr, `AGENTS.md` | link into the checkout | read-only | in `config/`, then deploy |
-| Skills | link into `~/dev/skills` | link into `~/dev/skills` | in that clone; `git pull` on dev-01 |
 | Neovim | clone at `~/.config/nvim` | clone at `~/.config/nvim` | in that clone; `git pull` on dev-01 |
 | Claude Code, Codex, and Pi settings | regular files | regular files | keys declared in `modules/home/agents.nix` in Nix, others in the app |
 
@@ -211,6 +208,9 @@ into a working copy, so an edit applies without a switch.
 - A switch removes any Dock icon that `modules/darwin/system.nix` doesn't
   declare.
 - To try a JankyBorders value without a switch, run `borders <option>=<value>`.
+- Skills and the Bombadil binary come from the `skills` input, locked in
+  `flake.lock`. Update with `nix flake update skills`. To try a local edit
+  first, switch with `--override-input skills path:$HOME/dev/skills`.
 
 ### Windows and desktops
 

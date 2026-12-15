@@ -8,52 +8,7 @@
 let
   agentPkgs = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   agentFile = config.lib.nixConfig.file "config/agents/AGENTS.md";
-  skills = config.nixConfig.skills;
-  skillNames = [
-    "bro"
-    "coordinator"
-    "correct"
-    "evidence"
-    "no-comments"
-    "no-prose"
-  ];
-  propertyTestingSkills =
-    let
-      hegel = pkgs.fetchFromGitHub {
-        owner = "hegeldev";
-        repo = "hegel-skill";
-        rev = "88dc42e0751539d8c68208a8210f70f34f3e275d";
-        hash = "sha256-Pr8PvBQCpsAYjm2y0PVPVq1GsHhTdW8Bh9yt05Auqug=";
-      };
-      bombadil = pkgs.fetchFromGitHub {
-        owner = "antithesishq";
-        repo = "bombadil";
-        rev = "dcf10359b387675b498cceb6b4eb2b98921ff120";
-        hash = "sha256-IXS02sD3OyaL5Iw/ySG9nSYVEYsgKv0LVr1mP1nVmGM=";
-      };
-      antithesisSkills = pkgs.fetchFromGitHub {
-        owner = "antithesishq";
-        repo = "antithesis-skills";
-        rev = "acd775db74f55d47c037a3ee97858bd0c96791aa";
-        hash = "sha256-tAUMQDkq4eCCzEZaoLnM6sNlahgf2U0+pdppwKDWONg=";
-      };
-      antithesisPlugin = pkgs.fetchFromGitHub {
-        owner = "antithesishq";
-        repo = "antithesis-plugin";
-        rev = "0ef593ddcfe13bd7ad3ebe09861461547e9d4aec";
-        hash = "sha256-XSTCmHIqBTeKNR0b/tdyM20QYVJfMCYyQbqnesW6WRQ=";
-      };
-    in
-    {
-      hegel = "${hegel}/skills/hegel";
-      hegel-review = "${hegel}/skills/hegel-review";
-      fuzzing-with-bombadil = "${bombadil}/.agents/skills/fuzzing-with-bombadil";
-      writing-bombadil-specifications = "${bombadil}/.agents/skills/writing-bombadil-specifications";
-      investigating-bombadil-failures = "${bombadil}/.agents/skills/investigating-bombadil-failures";
-      antithesis = "${antithesisPlugin}/plugins/antithesis/skills/antithesis";
-      antithesis-research = "${antithesisSkills}/antithesis-research";
-    };
-  liveLink = path: config.lib.file.mkOutOfStoreSymlink path;
+  skillPkgs = inputs.skills.packages.${pkgs.stdenv.hostPlatform.system};
   piThemeName = "tokyonight-night";
   upstreamPiTheme = lib.importJSON "${config.lib.tokyonight.extras}/pi/tokyonight_night.json";
   piTheme = lib.recursiveUpdate upstreamPiTheme {
@@ -71,7 +26,7 @@ let
 in
 {
   home.file = {
-    ".agents/skills".source = liveLink skills;
+    ".agents/skills".source = skillPkgs.default;
     ".claude/CLAUDE.md".source = agentFile;
     ".codex/AGENTS.md".source = agentFile;
     ".config/amp/AGENTS.md".source = agentFile;
@@ -80,19 +35,13 @@ in
     "${config.programs.pi-coding-agent.configDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
-  }
-  // lib.listToAttrs (
-    map (name: {
-      name = ".claude/skills/${name}";
-      value.source = liveLink "${skills}/${name}";
-    }) skillNames
-  );
+  };
 
   programs.claude-code = {
     enable = true;
     package = agentPkgs.claude-code;
     mutableSettings = true;
-    skills = propertyTestingSkills;
+    skills = skillPkgs.default;
     settings = {
       autoCompactEnabled = true;
       autoContinueAtUsageLimit = false;
@@ -201,7 +150,6 @@ in
     package = agentPkgs.codex;
     mutableSettings = true;
     settings.check_for_update_on_startup = false;
-    skills = propertyTestingSkills;
   };
 
   programs.antigravity-cli = {
@@ -213,7 +161,7 @@ in
 
   home.packages = [
     agentPkgs.amp
-    pkgs.bombadil
+    skillPkgs.bombadil
     pkgs.snouty
   ];
 
@@ -245,7 +193,6 @@ in
       quietStartup = true;
       retry.maxRetries = 6;
       showCacheMissNotices = true;
-      skills = lib.attrValues propertyTestingSkills;
       theme = piThemeName;
       treeFilterMode = "no-tools";
     };

@@ -46,8 +46,6 @@ Open work only. Last reviewed on 2026-12-07.
 - [ ] Decide whether Moshi's gateway (`127.0.0.1:24543`) and mata
       (`127.0.0.1:59733`) need a token. Containers reach both through
       `host.orb.internal`.
-- [ ] Replace the list of Claude skill links in `modules/home/agents.nix` with
-      the whole skills repository, if Claude's skill sync can't write into it.
 - [ ] Install herdr-splits.nvim from Nix, the same way `modules/home/herdr.nix`
       links Annotate.
 

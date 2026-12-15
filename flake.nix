@@ -11,6 +11,8 @@
     deploy-rs.inputs.flake-compat.follows = "";
     determinate.url = "https://flakehub.com/f/DeterminateSystems/determinate/3";
     llm-agents.url = "github:numtide/llm-agents.nix";
+    skills.url = "github:mich-murphy/skills";
+    skills.inputs.nixpkgs.follows = "nixpkgs";
     tokyonight.url = "github:folke/tokyonight.nvim";
     tokyonight.flake = false;
   };
@@ -93,11 +95,9 @@
       writableLinksCheck =
         pkgs: host: home:
         let
-          inherit (home.nixConfig) checkout skills;
-          roots = lib.concatStringsSep " or " (lib.optional (checkout != null) checkout ++ [ skills ]);
+          inherit (home.nixConfig) checkout;
         in
         pkgs.runCommand "${host}-links" { } ''
-          skills=${lib.escapeShellArg skills}
           checkout=${lib.escapeShellArg (toString checkout)}
           found=0
           while IFS= read -r -d "" link; do
@@ -108,9 +108,6 @@
               continue
             fi
             found=$((found + 1))
-            if [[ $dest == "$skills" || $dest == "$skills"/* ]]; then
-              continue
-            fi
             if [[ -n $checkout && $dest == "$checkout"/* ]]; then
               if [ ! -e "${self}/''${dest#"$checkout"/}" ]; then
                 echo "$link -> $dest does not exist in the repository"
@@ -118,14 +115,23 @@
               fi
               continue
             fi
-            echo "$link -> $dest is not in ${roots}"
+            echo "$link -> $dest is outside the store${
+              lib.optionalString (checkout != null) " and ${checkout}"
+            }"
             exit 1
           done < <(find ${home.home-files} -type l -print0)
-          if [ "$found" -eq 0 ]; then
-            echo "no writable links found"
-            exit 1
-          fi
-          echo "$found writable links point into ${roots}"
+          ${
+            if checkout == null then
+              ''echo "no writable links, as expected without a checkout"''
+            else
+              ''
+                if [ "$found" -eq 0 ]; then
+                  echo "no writable links found"
+                  exit 1
+                fi
+                echo "$found writable links point into ${checkout}"
+              ''
+          }
           touch "$out"
         '';
       githubAccountCheck =
@@ -244,7 +250,6 @@
         system:
         {
           inherit (pkgsFor.${system})
-            bombadil
             moshi-hook
             plannotator-tui
             herdr-plugin-annotate
@@ -292,7 +297,6 @@
       checks = forAllSystems (
         system:
         {
-          bombadil-version = pkgsFor.${system}.bombadil.tests.version;
           moshi-hook-version = pkgsFor.${system}.moshi-hook.tests.version;
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
