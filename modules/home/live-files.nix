@@ -18,6 +18,9 @@
 
   config.lib.nixConfig.file =
     path:
+    assert lib.assertMsg (builtins.pathExists (
+      inputs.self + "/${path}"
+    )) "config.lib.nixConfig.file: ${path} is not a file in this repository";
     if config.nixConfig.checkout == null then
       inputs.self + "/${path}"
     else

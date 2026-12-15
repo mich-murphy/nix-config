@@ -1,0 +1,13 @@
+id: no-out-of-store-links
+language: nix
+severity: error
+files:
+  - modules/**/*.nix
+  - hosts/**/*.nix
+ignores:
+  - modules/home/live-files.nix
+message: Link live files with config.lib.nixConfig.file, which checks that the path exists in this repository.
+note: Replace config.lib.file.mkOutOfStoreSymlink "<checkout>/<path>" with config.lib.nixConfig.file "<path>".
+rule:
+  kind: identifier
+  regex: ^mkOutOfStoreSymlink$

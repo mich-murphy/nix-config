@@ -92,48 +92,6 @@
         })
       ];
 
-      writableLinksCheck =
-        pkgs: host: home:
-        let
-          inherit (home.nixConfig) checkout;
-        in
-        pkgs.runCommand "${host}-links" { } ''
-          checkout=${lib.escapeShellArg (toString checkout)}
-          found=0
-          while IFS= read -r -d "" link; do
-            store_link=$(readlink "$link")
-            [ -L "$store_link" ] || continue
-            dest=$(readlink "$store_link")
-            if [[ $dest == ${builtins.storeDir}/* ]]; then
-              continue
-            fi
-            found=$((found + 1))
-            if [[ -n $checkout && $dest == "$checkout"/* ]]; then
-              if [ ! -e "${self}/''${dest#"$checkout"/}" ]; then
-                echo "$link -> $dest does not exist in the repository"
-                exit 1
-              fi
-              continue
-            fi
-            echo "$link -> $dest is outside the store${
-              lib.optionalString (checkout != null) " and ${checkout}"
-            }"
-            exit 1
-          done < <(find ${home.home-files} -type l -print0)
-          ${
-            if checkout == null then
-              ''echo "no writable links, as expected without a checkout"''
-            else
-              ''
-                if [ "$found" -eq 0 ]; then
-                  echo "no writable links found"
-                  exit 1
-                fi
-                echo "$found writable links point into ${checkout}"
-              ''
-          }
-          touch "$out"
-        '';
       githubAccountCheck =
         pkgs: host: home:
         let
@@ -227,20 +185,14 @@
           in
           {
             "${host}-system" = darwin.config.system.build.toplevel;
-            "${host}-links" = writableLinksCheck pkgsFor.aarch64-darwin host home;
             "${host}-github-accounts" = githubAccountCheck pkgsFor.aarch64-darwin host home;
           }
         ) self.darwinConfigurations;
 
-        x86_64-linux =
-          let
-            home = self.homeConfigurations."dev@dev-01".config;
-          in
-          {
-            dev-01-links = writableLinksCheck pkgsFor.x86_64-linux "dev-01" home;
-            dev-01-deploy-profile = self.deploy.nodes.dev-01.profiles.home.path;
-          }
-          // deployPkgs.deploy-rs.lib.deployChecks self.deploy;
+        x86_64-linux = {
+          dev-01-deploy-profile = self.deploy.nodes.dev-01.profiles.home.path;
+        }
+        // deployPkgs.deploy-rs.lib.deployChecks self.deploy;
       };
     in
     {

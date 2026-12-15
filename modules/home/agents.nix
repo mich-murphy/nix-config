@@ -32,6 +32,8 @@ in
     ".config/amp/AGENTS.md".source = agentFile;
     ".gemini/AGENTS.md".source = agentFile;
     ".pi/agent/AGENTS.md".source = agentFile;
+    "${config.programs.pi-coding-agent.configDir}/agents/comment-sicko.md".source =
+      "${skillPkgs.agents}/comment-sicko.md";
     "${config.programs.pi-coding-agent.configDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
@@ -42,6 +44,7 @@ in
     package = agentPkgs.claude-code;
     mutableSettings = true;
     skills = skillPkgs.default;
+    agents.comment-sicko = "${skillPkgs.agents}/comment-sicko.md";
     settings = {
       autoCompactEnabled = true;
       autoContinueAtUsageLimit = false;

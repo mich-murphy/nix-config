@@ -1,0 +1,5 @@
+id: no-out-of-store-links
+valid:
+  - "{ config, ... }: { home.file.a.source = config.lib.nixConfig.file \"config/a\"; }"
+invalid:
+  - "{ config, ... }: { home.file.a.source = config.lib.file.mkOutOfStoreSymlink \"/x\"; }"
