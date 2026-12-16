@@ -24,10 +24,18 @@ case ${1:-} in
     : "${NIX_CACHE_SIGNING_KEY:?must hold the secret signing key}"
     paths=()
     while IFS= read -r path; do
+      if [[ $path != /* ]]; then
+        echo "expected an absolute store path in $paths_file" >&2
+        exit 1
+      fi
       paths+=("$path")
     done <"$paths_file"
     if [ "${#paths[@]}" -eq 0 ]; then
       echo "no store paths in $paths_file" >&2
+      exit 1
+    fi
+    if ! printf '%s\n' "${paths[@]}" | cmp -s - "$paths_file"; then
+      echo "incomplete or malformed store paths in $paths_file" >&2
       exit 1
     fi
     key_dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nix-cache-key.XXXXXX")

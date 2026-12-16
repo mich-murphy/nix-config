@@ -66,13 +66,22 @@ property('build-manifest', tc => runner(tc, ({ paths, run }) => {
 
 property('copy-manifest', tc => runner(tc, ({ paths, run }) => {
   const roots = tc.draw(g.arrays(storePath));
-  for (const ending of roots.length ? ['\n', ''] : ['']) {
+  for (const ending of roots.length ? ['\n', '', '\n\0'] : ['']) {
     writeFileSync(paths, roots.join('\n') + ending);
     const { calls, code } = run('push-cache', ['push', cache, paths], { NIX_CACHE_SIGNING_KEY: 'fixture' });
     const complete = roots.length > 0 && ending === '\n';
     assert.deepEqual(calls.map(args => args.slice(3)), complete ? [roots] : []);
     assert.equal(code === 0, complete);
   }
+}));
+
+property('copy-malformed-record', tc => runner(tc, ({ paths, run }) => {
+  const bad = tc.draw(g.oneOf(g.sampledFrom(['', '--all', '\0']), identifier, storePath.map(path => `${path}\0`)));
+  const roots = [...tc.draw(g.arrays(storePath)), bad, ...tc.draw(g.arrays(storePath))];
+  writeFileSync(paths, roots.join('\n') + '\n');
+  const { calls, code } = run('push-cache', ['push', cache, paths], { NIX_CACHE_SIGNING_KEY: 'fixture' });
+  assert.notEqual(code, 0);
+  assert.deepEqual(calls, []);
 }));
 
 property('copy-cleanup', tc => runner(tc, ({ root, paths, run }) => {

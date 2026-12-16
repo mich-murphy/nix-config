@@ -4,7 +4,9 @@
 
 Reject the entire manifest before invoking copy if its last pathname lacks a newline. A prefix is not a complete build, and the final bytes may be only part of a pathname. This is a malformed-input case, not an observed failed CI upload.
 
-## Reproduce
+**Fixed.** The consumer now checks for absolute paths and compares the parsed list, re-encoded with final newlines, against the complete input before creating the key file. The first invocation below now exits nonzero without copying; the terminated control still delivers both paths.
+
+## Reproduce on the base revision
 
 Run from the repository root with the [test prerequisites](../tests/README.md).
 
@@ -24,7 +26,7 @@ Run from the repository root with the [test prerequisites](../tests/README.md).
 )
 ```
 
-## Observed
+## Observed before the fix
 
 The first invocation exits 0 with `Copying 1 closures to http://cache.invalid` and only the `-a` argument. Adding the final newline gives `Copying 2 closures to http://cache.invalid` and both `-a` and `-b`. The test double records arguments, not an actual upload.
 
