@@ -1,9 +1,7 @@
-local prefix = "ctrl+a"
+local prefix = "ctrl+cmd+a"
 local function pbind(key, action, args)
   rex.bind(prefix .. ">" .. key, action, args)
 end
-
-pbind("ctrl+a", "pane.send_key", { key = "ctrl+a" })
 
 pbind("shift+\\", "pane.split", { direction = "right" })
 pbind("-", "pane.split", { direction = "down" })
