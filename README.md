@@ -134,6 +134,53 @@ Create the runner's Tailscale workload identity under **Trust credentials** > **
 Store its client ID as the `TS_DEPLOY_CLIENT_ID` variable of the `dev-01`
 environment, which only `main` can use.
 
+### Hand off an existing dev-01 profile
+
+Do this **before the first deploy** of the [driver 1 wrapper](modules/home/deploy.nix).
+New installations need no handoff. deploy-rs selects `home`; Home Manager
+links its files without selecting a second profile. Don't run a separate
+`home-manager switch` on this host.
+
+1. Pause deployments and stop settings writers. As `dev`, inspect the active
+   selectors, generation links and Home Manager's record of linked files:
+
+   ```sh
+   state=${XDG_STATE_HOME:-$HOME/.local/state}
+   for dir in "$state/nix/profiles" "$state/home-manager/profiles" \
+     "${NIX_STATE_DIR:-/nix/var/nix}/profiles/per-user/$USER"; do
+     if [ -d "$dir" ]; then
+       ls -ld "$dir"/home*
+       for p in "$dir/home" "$dir/home-manager"; do
+         if [ -L "$p" ]; then
+           nix-env -p "$p" --list-generations
+           readlink -e "$p/activate"
+         fi
+       done
+     fi
+   done
+   readlink -e "$state/home-manager/gcroots/current-home/activate"
+   ```
+
+2. Stop if a link is dangling, selectors are ambiguous, activation scripts
+   disagree, or anything still depends on `home-manager`. Check shell scripts,
+   services and recovery jobs. Record the exact link targets and retain the
+   old generation. The wrapper refuses an existing `home-manager` selector,
+   including a dangling link, in any of those three directories.
+3. Once audited, rename **only** the `home-manager` selector to an unused
+   name in the same directory. Keep `home`, numbered links and GC roots
+   intact. To cancel before deploying, rename it back if the original name
+   is still free. Don't overwrite another link.
+4. After deployment, verify `home/activate` and `current-home/activate`
+   resolve to the same script, the revision and skills match, and there is
+   no second selector. A rollback into an old generation runs its old
+   wrapper, which can recreate `home-manager` and merge Codex settings again.
+   Repeat the audit before retrying.
+
+The wrapper records the linked generation after `linkGeneration` so that
+Home Manager can remove rejected links on rollback. This marker alone doesn't
+prove activation succeeded. Check the deploy result and files too, especially
+if linking or updating the marker itself failed.
+
 ### Deploy from dev-01 when CI is down
 
 The Mac can't evaluate dev-01, because Bombadil's build reads files it builds
@@ -204,11 +251,17 @@ into a working copy, so an edit applies without a switch.
 | Ghostty, Karabiner, Rex, skhd, llama-server presets | link into the checkout | not installed | in `config/` |
 | Herdr, `AGENTS.md` | link into the checkout | read-only | in `config/`, then deploy |
 | Neovim | clone at `~/.config/nvim` | clone at `~/.config/nvim` | in that clone; `git pull` on dev-01 |
-| Claude Code, Codex, and Pi settings | regular files | regular files | keys declared in `modules/home/agents.nix` in Nix, others in the app |
+| Claude Code and Pi settings | regular files | regular files | keys declared in `modules/home/agents.nix` in Nix, others in the app |
+| Codex settings | user-owned | user-owned | edit `~/.codex/config.toml` in the app or by hand |
 
-- A switch resets a declared setting that you changed in the app. Change it in
-  Nix instead. If a switch stops with `changed during activation`, an agent
-  saved its settings at that moment. Switch again.
+- Stop settings writers before switching or deploying. A switch resets declared
+  Claude Code and Pi keys. If it reports `changed during activation`, check
+  the saved data before retrying. A [late save](faults/settings-save-after-compare.md)
+  can be lost even on success.
+- The packaged `codex` passes `-c check_for_update_on_startup=false`. It
+  overrides the file for that invocation, not other installations. Check
+  `command -v codex` if another binary takes precedence. Home Manager
+  leaves any old value in the file; integration tools can still edit it.
 - In a module, `config.lib.nixConfig.file "<path>"` picks the live link or the
   store copy. If the Mac's checkout moves, set `nixConfig.checkout`.
 - Herdr uses Ctrl+A, and Rex uses Ctrl+Cmd+A so Herdr receives Ctrl+A

@@ -1,5 +1,7 @@
 # Home Manager’s profile still selects the failed generation after rollback
 
+**Fixed for the dev-01 deployment wrapper:** [driver 1](../modules/home/deploy.nix) leaves selection to deploy-rs. Existing installations require an [audited handoff](../README.md#hand-off-an-existing-dev-01-profile). Rolling back across the migration runs the old wrapper, which can recreate its selector. The observations below describe the previous driver 0 setup.
+
 **Impact:** Two local profile paths disagree on which generation is active. A tool following the Home Manager profile may see a different generation from deploy-rs.
 
 ## Reproduce

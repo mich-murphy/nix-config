@@ -1,5 +1,7 @@
 # Activation can overwrite a concurrent settings save and report success
 
+**Open for Claude Code and Pi.** Stop writers before activation, as [Home Manager recommends](https://github.com/nix-community/home-manager/blob/e07373d2912055ee814b53067971ab098ac153d6/modules/lib/generators.nix#L981-L995). Codex now receives its update preference via the packaged CLI instead of an activation merge. This removes that writer, not integration tools or old generations. The original three-application reproduction follows.
+
 **Impact:** An application-owned key can be lost even though the merge reports no conflict. This concerns the pinned upstream merger used by [the mutable settings declarations](../modules/home/agents.nix), not a production incident.
 
 ## Reproduce

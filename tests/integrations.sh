@@ -19,7 +19,10 @@ case ${0##*/} in
   moshi-hook)
     record moshi "$0" "${MOSHI_HOOK_SKIP_FIRST_RUN:-}" "$@"
     case "$*" in
-      'status --json') printf '%s\n' "$(<"$ROOT/moshi-status")" ;;
+      'status --json')
+        printf '%s\n' "$(<"$ROOT/moshi-status")"
+        [[ ! -f $ROOT/fail-status ]]
+        ;;
       'install --target '*) [[ ! -f $ROOT/fail ]] ;;
       *) exit 97 ;;
     esac

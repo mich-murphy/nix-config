@@ -16,11 +16,15 @@ let
   };
   saveDuringCompare = pkgs.writeShellScriptBin "cmp" ''
     save() {
-      if [[ ''${SAVE_AT:-} == "$1" && "$target" == "$HOME/''${SAVE_PATH:-}" && -f "$HOME/app-save" ]]; then
-        ${pkgs.coreutils}/bin/mv "$HOME/app-save" "$target" || exit 2
+      if [[ ''${SAVE_AT:-} == "$1" && "$target" == "$HOME/$barrier" && -f "$HOME/app-save" ]]; then
+        ${pkgs.coreutils}/bin/mv "$HOME/app-save" "$HOME/$SAVE_PATH" || exit 2
       fi
     }
     target="''${!#}"
+    barrier=''${SAVE_PATH:-}
+    if [[ $barrier == .codex/config.toml ]]; then
+      barrier=.pi/agent/settings.json
+    fi
     save before
     ${pkgs.diffutils}/bin/cmp "$@"
     status=$?
@@ -57,7 +61,9 @@ let
             home.username = "hm-test";
             home.homeDirectory = home;
             home.stateVersion = "26.05";
-            home.file = lib.filterAttrs (name: _: lib.hasPrefix ".claude/skills" name) agents.home.file;
+            home.file = lib.filterAttrs (name: _: lib.hasPrefix ".claude/skills" name) agents.home.file // {
+              ".codex/AGENTS.md".text = "test";
+            };
             xdg.stateFile."nix-config/revision".text = "${revision}\n";
             programs.claude-code = {
               enable = true;
@@ -65,11 +71,15 @@ let
               inherit (agents.programs.claude-code) mutableSettings;
               settings.editorMode = agents.programs.claude-code.settings.editorMode;
             };
-            programs.codex = {
-              enable = true;
-              package = null;
-              inherit (agents.programs.codex) mutableSettings settings;
-            };
+            programs.codex =
+              agents.programs.codex
+              // {
+                package = null;
+              }
+              // lib.optionalAttrs (revision == "legacy") {
+                mutableSettings = true;
+                settings.check_for_update_on_startup = false;
+              };
             programs.pi-coding-agent = {
               enable = true;
               package = null;
@@ -97,13 +107,18 @@ let
         ];
       };
     in
-    pkgs.deploy-rs.lib.activate.home-manager config;
-in
-{
-  previous = generation "previous" [
+    if revision == "legacy" then
+      pkgs.deploy-rs.lib.activate.home-manager config
+    else
+      import ../modules/home/deploy.nix pkgs.deploy-rs.lib.activate config;
+  initial = [
     "hegel"
     "evidence"
   ];
+in
+{
+  legacy = generation "legacy" initial;
+  previous = generation "previous" initial;
   next = generation "next" [
     "hegel"
     "hegel-review"

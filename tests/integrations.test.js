@@ -11,7 +11,7 @@ import { property } from './property.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const targets = ['claude', 'codex', 'pi'];
-const settings = ['linkGeneration', 'claudeCodeSettings', 'piCodingAgentMutableSettings', 'codexMutableSettings'];
+const settings = ['linkGeneration', 'claudeCodeSettings', 'piCodingAgentMutableSettings'];
 const repo = dirname(here);
 const fixture = readFileSync(join(here, 'integrations.sh'), 'utf8');
 const root = mkdtempSync('/tmp/nix-integrations-'); // Keep the Unix socket path short on Darwin.
@@ -64,11 +64,13 @@ function harness(platform, antigravity = false) {
   }
   const calls = join(dir, 'calls');
   const fail = join(dir, 'fail');
+  const failStatus = join(dir, 'fail-status');
   const status = (name, value) => writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
   function reset() {
     rmSync(home, { recursive: true, force: true });
     mkdirSync(home);
     rmSync(fail, { force: true });
+    rmSync(failStatus, { force: true });
   }
   function placeHook(content = double, mode = 0o755) {
     mkdirSync(dirname(hook), { recursive: true });
@@ -87,7 +89,7 @@ function harness(platform, antigravity = false) {
     const trace = readFileSync(calls, 'utf8').trimEnd().split('\n').map(line => line.split('\0').slice(0, -1));
     return { trace, stderr, commands: trace.filter(([kind]) => kind !== 'step') };
   }
-  const h = { reset, placeHook, run, status, fail, annotate, source, hook, home, edges: actions.edges };
+  const h = { reset, placeHook, run, status, fail, failStatus, annotate, source, hook, home, edges: actions.edges };
   configurations.set(key, h);
   return h;
 }
@@ -209,12 +211,36 @@ for (const platform of ['darwin', 'linux']) {
     assert.deepEqual(h.run('moshi').commands, [readMoshi(h)]);
   });
 
+  property(`integrations-${platform}-moshi-status`, tc => {
+    const h = harness(platform);
+    h.reset();
+    h.placeHook();
+    const failed = tc.draw(g.booleans());
+    if (failed) writeFileSync(h.failStatus, '');
+    const extra = tc.draw(g.arrays(g.sampledFrom([...targets, 'other'])));
+    const hooks = hookReports([...targets, ...extra]);
+    if (tc.draw(g.booleans())) hooks.reverse();
+    h.status('moshi-status', { hooks, socketPath: socket });
+    const repair = failed || extra.some(name => targets.includes(name));
+    assert.deepEqual(h.run('moshi').commands, repair ? [readMoshi(h), installMoshi(h)] : [readMoshi(h)]);
+  });
+
   test(`integrations-${platform}-moshi-omitted-target`, () => {
     const h = harness(platform);
     h.reset();
     h.placeHook();
-    // Inferred: a status report that omits Codex can't establish that its hook is current.
     h.status('moshi-status', { hooks: hookReports(['claude', 'pi']), socketPath: socket });
+    assert.deepEqual(h.run('moshi').commands, [readMoshi(h), installMoshi(h)]);
+  });
+
+  property(`integrations-${platform}-moshi-partial-report`, tc => {
+    const h = harness(platform);
+    h.reset();
+    h.placeHook();
+    const missing = tc.draw(g.sampledFrom(targets));
+    const present = targets.filter(name => name !== missing && tc.draw(g.booleans()));
+    const hooks = hookReports(tc.draw(g.arrays(g.sampledFrom([...present, 'other']))));
+    h.status('moshi-status', { hooks, socketPath: socket });
     assert.deepEqual(h.run('moshi').commands, [readMoshi(h), installMoshi(h)]);
   });
 }

@@ -10,7 +10,6 @@ let
     "linkGeneration"
     "claudeCodeSettings"
     "piCodingAgentMutableSettings"
-    "codexMutableSettings"
   ]
   ++ lib.optionals isDarwin [ "setupLaunchAgents" ]
   ++ lib.optionals isLinux [
@@ -64,10 +63,11 @@ let
         echo "Moshi hooks not checked: $moshi is missing" >&2
         exit 0
       fi
-      status=$("$moshi" status --json || true)
-      if jq -e --argjson targets ${lib.escapeShellArg (builtins.toJSON targets)} \
-        'all(.hooks[] | select(.target | IN($targets[])); .status == "current")' \
-        <<<"$status" >/dev/null; then
+      if status=$("$moshi" status --json) &&
+        jq -e --argjson targets ${lib.escapeShellArg (builtins.toJSON targets)} '
+          .hooks as $hooks |
+          all($targets[]; . as $target | [$hooks[] | select(.target == $target) | .status] == ["current"])
+        ' <<<"$status" >/dev/null; then
         exit 0
       fi
       socket=$(jq -r '.socketPath // empty' <<<"$status" || true)

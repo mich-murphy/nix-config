@@ -1,5 +1,7 @@
 # A failed upgrade leaves a skill from the rejected generation installed
 
+**Fixed for failures after the linked generation is recorded:** [the dev-01 wrapper](../modules/home/deploy.nix) updates Home Manager’s existing GC root after linking and before downstream activation steps. Rollback can then enumerate the rejected links. This does not cover failure during linking, failure writing the root, or arbitrary side effects of hooks. The observations below describe the old ordering.
+
 **Impact:** The active revision can be correct while a directory still points into a failed generation. Inspecting the revision alone misses this.
 
 ## Reproduce
