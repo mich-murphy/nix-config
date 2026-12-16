@@ -211,7 +211,8 @@ into a working copy, so an edit applies without a switch.
   saved its settings at that moment. Switch again.
 - In a module, `config.lib.nixConfig.file "<path>"` picks the live link or the
   store copy. If the Mac's checkout moves, set `nixConfig.checkout`.
-- To reload the Herdr or Rex configuration, press Ctrl+A, then Shift+R.
+- Herdr uses Ctrl+A, and Rex uses Ctrl+Cmd+A so Herdr receives Ctrl+A
+  inside Rex. To reload either configuration, press its prefix, then Shift+R.
 - A switch removes any Dock icon that `modules/darwin/system.nix` doesn't
   declare.
 - To try a JankyBorders value without a switch, run `borders <option>=<value>`.
