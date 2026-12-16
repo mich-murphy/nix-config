@@ -1,6 +1,6 @@
 # An extra slash changes the launchd executable verdict
 
-**Property:** [launchd-spelling](../antithesis/scratchbook/properties/launchd-spelling.md) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
+**Property:** [launchd-spelling](../tests/README.md#module-policies) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
 
 The direct-executable check should give the same verdict for two absolute paths differing only by a repeated interior slash.
 
@@ -27,3 +27,9 @@ The first result lists `launchd.daemons.example launches /nix/var/nix/profiles/0
 ## Why it happens
 
 `modules/darwin/default.nix:4-25` takes argv zero when Program is absent, then compares the unnormalized text against `/nix/var/nix/profiles/`. Repeated interior slashes denote the same pathname components ([POSIX pathname definition](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap03.html#tag_03_254)). No parent traversal or symlink assumption is needed.
+
+## Normalization review
+
+The evaluated host also accepted `/nix/./var/nix/profiles/x`. Pinned [lib.strings.normalizePath](https://github.com/NixOS/nixpkgs/blob/5845f98838c97f955775009bea141c8e442b692c/lib/strings.nix#L741-L776) collapsed repeated slashes but retained the dot. [lib.path.subpath.normalise](https://github.com/NixOS/nixpkgs/blob/5845f98838c97f955775009bea141c8e442b692c/lib/path/default.nix#L722-L818) handled both after removing the leading slash; it requires a relative subpath and rejects `..`. Treat root and parent traversal separately. Neither function resolves symlinks.
+
+Normalize only the [selected executable](https://github.com/nix-darwin/nix-darwin/blob/0f13334274c6c670d300fbe7d1fef7d806e43465/modules/launchd/launchd.nix#L106-L123): `Program` when present, otherwise argument zero. A safe explicit program with a profile path in argv, a later argument containing a profile path, and a sibling `profiles-old` directory all passed as controls.

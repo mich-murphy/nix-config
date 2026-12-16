@@ -1,6 +1,6 @@
 # The BindTo alias escapes the user-unit dependency check
 
-**Property:** [unit-directives](../antithesis/scratchbook/properties/unit-directives.md) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
+**Property:** [unit-directives](../tests/README.md#module-policies) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
 
 Equivalent dependency spellings should yield the same rejection. This counterexample needs no assumption about unrelated directives.
 

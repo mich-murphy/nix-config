@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import { Hegel, generators as g } from '@hegeldev/hegel';
 
-export function property(slug, check) {
+export function property(slug, check, budget = 100) {
   test(slug, () => new Hegel(check)
     .databaseKey(slug)
-    .settings({ profile: 'ci', testCases: Number(process.env.CASES ?? 100) })
+    .settings({ profile: 'ci', testCases: Number(process.env.CASES ?? budget) })
     .runSync());
 }
 

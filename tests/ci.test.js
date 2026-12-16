@@ -69,8 +69,9 @@ property('copy-manifest', tc => runner(tc, ({ paths, run }) => {
   for (const ending of roots.length ? ['\n', ''] : ['']) {
     writeFileSync(paths, roots.join('\n') + ending);
     const { calls, code } = run('push-cache', ['push', cache, paths], { NIX_CACHE_SIGNING_KEY: 'fixture' });
-    assert.deepEqual(calls.map(args => args.slice(3)), roots.length ? [roots] : []);
-    assert.equal(code === 0, roots.length > 0);
+    const complete = roots.length > 0 && ending === '\n';
+    assert.deepEqual(calls.map(args => args.slice(3)), complete ? [roots] : []);
+    assert.equal(code === 0, complete);
   }
 }));
 

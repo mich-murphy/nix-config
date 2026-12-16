@@ -1,6 +1,6 @@
-# Run the configuration properties
+# Local configuration tests
 
-From the repository root, use Node.js 24, npm, Bash and Nix with flakes enabled. The module tests resolve the repository’s locked nixpkgs library offline. If it isn't cached, run `nix flake archive --no-write-lock-file` first. No activation, remote host, hosted test account or real cache is needed.
+Use Node.js 24, npm, Bash and multi-user Nix with flakes enabled. Run from a checkout with the locked inputs and native build dependencies available locally. The tests build small fixtures with `nix build --offline`; they do not activate either host. The Apple Silicon coexistence test also needs the pinned Herdr and Moshi executables in the store and `/usr/bin/sandbox-exec`.
 
 ```sh
 cd tests
@@ -8,18 +8,33 @@ npm ci --ignore-scripts
 npm test
 ```
 
-The [catalog](../antithesis/scratchbook/property-catalog.md) slugs are Node test names. Run one property, or increase the per-property Hegel budget from its default of 100:
+Run a single property or increase the [Hegel](https://hegel.dev/typescript) budget:
 
 ```sh
-node --test --test-name-pattern='^unit-whitespace$' modules.test.js
-CASES=1000 npm test
+node --test --test-name-pattern='^rollback-links$' activation.test.js
+CASES=1000 node --test ci.test.js
 ```
 
-A nonzero result is expected on the cataloged revision. Shrinking a counterexample can take several minutes because each Nix observation starts a new evaluator. [Fault reports](../faults/) contain standalone reproductions. No failing property is skipped or inverted. The [Hegel](https://hegel.dev/typescript) CI profile uses deterministic generation without a local example database. A budget is not a count of cases executed: finite domains can exhaust and failures trigger shrinking.
+The suite deliberately fails on the [reported counterexamples](../faults/). Existing flake checks do not run it. Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, or six for transitions that launch multiple real activations. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
 
-## What runs
+## Activation and recovery
 
-- `modules.test.js` passes JSON to `modules.nix`. Nix imports the actual module functions; only the selected output is forced. The fixtures record symlink targets and the contribution passed to the Mole derivation, not final installed files. Separate reproductions use the locked host module graphs.
-- `ci.test.js` starts the actual scripts with an isolated environment and a new temporary root per example. `commands.sh` is loaded through Bash’s `BASH_ENV`. It records calls and substitutes command responses, without deploying, signing, uploading, signaling a process or starting a proxy. Real file redirections, symlinks and cleanup traps still run. A retry reuses the same revision with or without the old link. The workflow test reads the YAML step order and models GitHub’s default success condition; it does not run Actions.
+[activation.test.js](activation.test.js) builds [two generations](activation.nix) with different skill bundles, revisions and Pi themes. Each example starts with a fresh temporary home, state directory and profiles. The local Nix daemon supplies the store. The fixture disables package installation, launch agents, app copying and user services. It invokes deploy-rs locally, not through SSH.
 
-The tests cover repository decisions, not upstream behavior. See [evaluation](../antithesis/scratchbook/evaluation/synthesis.md) for remaining gaps. They are independent of the existing flake checks.
+| Tests | Observable contract |
+| --- | --- |
+| `skill-upgrade`, `activation-idempotence` | Change the managed skill set without losing a user directory. Reapplying a generation preserves settings and links. |
+| `rollback-links`, `rollback-profile` | After a failure between linking and completion, both profiles, the revision, current-home marker and skill links should agree. |
+| `activation-retry`, `confirmation-timeout` | Retry after an interrupted switch. Separately withhold confirmation after a completed switch and check rollback with a zero-second deadline. |
+| `settings-save-before-compare`, `settings-save-after-compare` | Insert an atomic application save on either side of the real file comparison. Preserve application data and permissions on success or conflict. |
+| `integration-coexistence` | On Apple Silicon, install Herdr and Moshi in either order and check both tools’ status for Pi, Claude and Codex before and after a switch and the generated integration actions. The tools run with network access denied and writes restricted to the fixture. |
+
+[integrations.test.js](integrations.test.js) separately evaluates the Linux and Darwin activation branches. Recording command doubles exercise ordering, failed installs, retries, current and incomplete reports, disabled Annotate plugins and the Linux executable copy. These are orchestration checks, not proof that an actual daemon served a request.
+
+## Module policies
+
+[modules.test.js](modules.test.js) evaluates the actual Nix module functions with generated configuration. The checks cover activation references, systemd unit families and dependency spellings, launchd executable selection, live versus snapshot sources, Claude skill directory links and the log paths contributed to Mole’s whitelist. They do not start units or run the cleaner.
+
+## CI scripts
+
+[ci.test.js](ci.test.js) runs the actual Bash scripts in temporary directories. [commands.sh](commands.sh) records subprocess arguments and substitutes command outcomes. The tests check manifest completeness, cleanup, proxy probe and stop commands, profile verification, tip selection, stale skips, retry and deploy outcomes. The workflow check reads the YAML and models GitHub’s default success condition. No real proxy, signal, upload, signing or deployment is involved.

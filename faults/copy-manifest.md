@@ -1,8 +1,8 @@
 # Cache copy silently omits an unterminated final path
 
-**Property:** [copy-manifest](../antithesis/scratchbook/properties/copy-manifest.md) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
+**Property:** [copy-manifest](../tests/README.md#ci-scripts) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
 
-The property expects the standalone push command to consume every complete path, with or without a final newline. The most consequential failure is a successful copy of only a prefix. Normal `nix build --print-out-paths` output is expected to be newline-terminated; this finding concerns a manually produced or partially written manifest.
+Reject the entire manifest before invoking copy if its last pathname lacks a newline. A prefix is not a complete build, and the final bytes may be only part of a pathname. This is a malformed-input case, not an observed failed CI upload.
 
 ## Reproduce
 
@@ -30,4 +30,10 @@ The first invocation exits 0 with `Copying 1 closures to http://cache.invalid` a
 
 ## Why it happens
 
-In `.github/push-cache.sh:24-31`, `while IFS= read -r path` runs its body only after a successful read. At EOF without a delimiter the last value does not enter the array. A nonempty prefix then passes the length check. The Hegel minimum is one unterminated record, which produces a nonzero empty-manifest error instead; both symptoms have the same cause.
+In `.github/push-cache.sh:24-31`, `while IFS= read -r path` runs its body only after a successful read. At EOF without a delimiter the last value does not enter the array. A nonempty prefix then passes the length check. A single unterminated record already fails as an empty manifest. Two records expose the silent partial copy.
+
+## Contract review
+
+The initial property treated an unterminated path as complete. [POSIX.1-2024 read, Application Usage](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/read.html#tag_20_100_16) explicitly advises against consuming a pathname when read returns 1: the producer may have stopped mid-path. [Nix 2.35.6](https://github.com/NixOS/nix/blob/2.35.6/src/libcmd/command.cc#L453-L470) prints each output via [a newline-terminating logger](https://github.com/NixOS/nix/blob/2.35.6/src/libutil/logging.cc#L48-L53). A local two-output build also ended in a newline.
+
+The revised test requires exact delivery for terminated lists and a nonzero exit with **no copy** for empty or unterminated input. This cannot detect truncation exactly at a record boundary. The workflow also gates push on a successful build; this test concerns the consumer's own behavior.

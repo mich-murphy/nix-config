@@ -1,6 +1,6 @@
 # A tab hides a system-only user-unit dependency
 
-**Property:** [unit-whitespace](../antithesis/scratchbook/properties/unit-whitespace.md) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
+**Property:** [unit-whitespace](../tests/README.md#module-policies) · **Base:** `f7210dea79d5b1ce0d73bfd4622566305965b54a`
 
 The user-unit check should reject `local-fs.target` regardless of whether a space or tab separates it from `default.target`.
 
@@ -24,4 +24,4 @@ Exit 0, output `"default.target\tlocal-fs.target"`. As a control, change the ass
 
 ## Why it happens
 
-`relationTargets` splits on the literal space in `modules/home/default.nix:28-32`. It sees one combined token. The locked Home Manager serializer preserves tabs, and systemd’s dependency parser treats horizontal tabs as separators.
+`relationTargets` splits on the literal space in `modules/home/default.nix:28-32`. It sees one combined token. The [locked Home Manager serializer](https://github.com/nix-community/home-manager/blob/e07373d2912055ee814b53067971ab098ac153d6/modules/systemd.nix#L33-L71) preserves tabs. Systemd 262.2’s [dependency parser](https://github.com/systemd/systemd/blob/v262.2/src/core/load-fragment.c) uses the default [whitespace separators](https://github.com/systemd/systemd/blob/v262.2/src/fundamental/string-util.h), including tabs.
