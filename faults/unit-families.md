@@ -4,7 +4,9 @@
 
 A user target with the same `After` dependency as a service should receive the same rejection. This is inferred from the user-unit policy in `cf6804b`, not an explicit promise to enumerate every Home Manager family.
 
-## Reproduce
+**Fixed.** The assertion now covers all eight unit families emitted by the pinned Home Manager module. The target example below now fails with the same diagnostic as the service control.
+
+## Reproduce on the base revision
 
 Run from the repository root with the [test prerequisites](../tests/README.md).
 
@@ -18,7 +20,7 @@ nix eval --offline --impure --json --expr '
   in result.config.systemd.user.targets.other.Unit.After'
 ```
 
-## Observed
+## Observed before the fix
 
 Exit 0, output `"local-fs.target"`. As a control, change the assignment to `services.other.Unit.After = "local-fs.target";` and read back that same option. Evaluation exits 1 with `references system-only target(s) local-fs.target`. Both cases extend the repository’s Linux home; neither starts a service. This is a validation gap, not evidence that the current deployed units are affected.
 

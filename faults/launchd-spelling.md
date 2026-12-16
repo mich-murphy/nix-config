@@ -4,7 +4,9 @@
 
 The direct-executable check should give the same verdict for two absolute paths differing only by a repeated interior slash.
 
-## Reproduce
+**Fixed.** The check now normalizes redundant separators and dot components in the selected absolute executable, stopping before any parent traversal. Both paths below now fail the assertion. Arguments and relative names do not affect the check.
+
+## Reproduce on the base revision
 
 Run from the repository root with the [test prerequisites](../tests/README.md).
 
@@ -20,7 +22,7 @@ nix eval --offline --impure --json --expr '
   in map check [ "/nix/var/nix/profiles/0" "/nix//var/nix/profiles/0" ]'
 ```
 
-## Observed
+## Observed before the fix
 
 The first result lists `launchd.daemons.example launches /nix/var/nix/profiles/0 directly`; the second is `[]`. The locked Darwin module graph did not reject the second spelling. This is an assertion mismatch, not a demonstration of an actual launch failure.
 

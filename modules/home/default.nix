@@ -20,28 +20,39 @@ let
     "After"
     "Before"
     "BindsTo"
+    "BindTo"
+    "Conflicts"
+    "JoinsNamespaceOf"
+    "OnFailure"
+    "OnSuccess"
     "PartOf"
+    "PropagateReloadFrom"
+    "PropagateReloadTo"
+    "PropagatesReloadTo"
+    "PropagatesStopTo"
+    "ReloadPropagatedFrom"
     "Requires"
+    "RequiresOverridable"
     "Requisite"
+    "RequisiteOverridable"
+    "StopPropagatedFrom"
+    "Upholds"
     "Wants"
   ];
   relationTargets =
     value:
-    let
-      entries = if builtins.isList value then value else [ value ];
-    in
-    lib.concatMap (entry: lib.filter (s: s != "") (lib.splitString " " (toString entry))) entries;
-  systemdUserAssertions = lib.concatLists (
-    map
+    lib.concatMap (entry: lib.filter builtins.isString (builtins.split "[ \t\n\r]+" (toString entry))) (
+      lib.toList value
+    );
+  systemdUserAssertions =
+    lib.concatMap
       (
         unitType:
         lib.mapAttrsToList (
           name: unitDef:
           let
             unit = unitDef.Unit or { };
-            referenced = lib.concatLists (
-              map (key: if unit ? ${key} then relationTargets unit.${key} else [ ]) unitRelationKeys
-            );
+            referenced = lib.concatMap (key: relationTargets (unit.${key} or [ ])) unitRelationKeys;
             invalid = lib.unique (lib.filter (target: builtins.elem target systemOnlyTargets) referenced);
           in
           {
@@ -55,8 +66,11 @@ let
         "timers"
         "sockets"
         "paths"
-      ]
-  );
+        "slices"
+        "targets"
+        "mounts"
+        "automounts"
+      ];
 in
 {
   imports = [

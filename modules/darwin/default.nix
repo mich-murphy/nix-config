@@ -1,6 +1,5 @@
 { config, lib, ... }:
 let
-  mutableNixProfilePrefix = "/nix/var/nix/profiles/";
   programOf =
     job:
     let
@@ -13,6 +12,13 @@ let
       toString (builtins.head args)
     else
       null;
+  launchesProfile =
+    program:
+    let
+      beforeParentTraversal = builtins.head (lib.splitString "/../" "${program}/");
+      normalized = lib.path.subpath.normalise ".${beforeParentTraversal}";
+    in
+    lib.hasPrefix "/" program && lib.hasPrefix "./nix/var/nix/profiles/" "${normalized}/";
   checkJobs =
     kind: jobs:
     lib.mapAttrsToList (
@@ -21,7 +27,7 @@ let
         program = programOf job;
       in
       {
-        assertion = program == null || !(lib.hasPrefix mutableNixProfilePrefix program);
+        assertion = program == null || !(launchesProfile program);
         message = "launchd.${kind}.${name} launches ${toString program} directly; launchd pins a job's executable code hash, so Nix upgrades break it with OS_REASON_CODESIGNING. Use launchd.${kind}.${name}.command (or script) so launchd starts /bin/sh instead";
       }
     ) jobs;

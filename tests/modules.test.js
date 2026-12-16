@@ -24,8 +24,11 @@ property('activation-references', tc => {
   assert.deepEqual(evaluate('home', { activation }), expected);
 });
 
-const kinds = ['services', 'timers', 'sockets', 'paths'];
-const keys = ['After', 'Before', 'BindsTo', 'PartOf', 'Requires', 'Requisite', 'Wants'];
+const kinds = ['services', 'timers', 'sockets', 'paths', 'targets', 'slices', 'mounts', 'automounts'];
+const keys = ['After', 'Before', 'BindsTo', 'PartOf', 'Requires', 'Requisite', 'Wants',
+  'BindTo', 'Upholds', 'Conflicts', 'OnSuccess', 'OnFailure', 'PropagatesReloadTo', 'PropagateReloadTo',
+  'ReloadPropagatedFrom', 'PropagateReloadFrom', 'PropagatesStopTo', 'StopPropagatedFrom', 'JoinsNamespaceOf',
+  'RequiresOverridable', 'RequisiteOverridable'];
 const forbidden = g.sampledFrom([
   'local-fs.target', 'multi-user.target', 'network-online.target', 'network-pre.target',
   'network.target', 'nss-lookup.target', 'remote-fs.target', 'sysinit.target', 'time-sync.target',
@@ -59,22 +62,21 @@ property('unit-whitespace', tc => {
 });
 
 property('unit-families', tc => {
-  const kind = tc.draw(g.sampledFrom([...kinds, 'targets', 'slices', 'mounts', 'automounts']));
-  assert.ok(relation(kind, 'After', tc.draw(allowed)).every(Boolean));
+  const kind = tc.draw(g.sampledFrom(kinds));
+  assert.deepEqual(relation(kind, 'After', tc.draw(allowed)), [true]);
   assert.deepEqual(relation(kind, 'After', tc.draw(forbidden)), [false]);
 });
 
 property('unit-directives', tc => {
-  const directive = tc.draw(g.sampledFrom([...keys, 'BindTo', 'Upholds', 'Conflicts',
-    'OnSuccess', 'OnFailure', 'PropagatesReloadTo', 'PropagateReloadTo', 'ReloadPropagatedFrom',
-    'PropagateReloadFrom', 'PropagatesStopTo', 'StopPropagatedFrom']));
+  const directive = tc.draw(g.sampledFrom(keys));
   assert.deepEqual(relation('services', directive, tc.draw(allowed)), [true]);
   assert.deepEqual(relation('services', directive, tc.draw(forbidden)), [false]);
 });
 
 const profile = '/nix/var/nix/profiles/';
 const executable = g.record({
-  root: g.sampledFrom([profile, '/nix/var/nix/profiles-old/', '/nix/store/', '/bin/']),
+  root: g.sampledFrom([profile, '/nix/var/nix/profiles-old/', '/nix/store/', '/bin/', '/', '',
+    'nix/var/nix/profiles/', '/bin/../nix/var/nix/profiles/']),
   name: identifier,
 });
 const pathOf = ({ root, name }) => `${root}${name}`;
@@ -97,10 +99,12 @@ property('launchd-program', tc => {
 });
 
 property('launchd-spelling', tc => {
-  const separator = tc.draw(g.sampledFrom(['/', '//', '/./']));
-  const path = `/nix${separator}var/nix/profiles/${tc.draw(identifier)}`;
-  const jobs = jobsFor(tc.draw(collection), tc.draw(g.booleans()) ? { Program: path } : { ProgramArguments: [path] });
-  assert.deepEqual(evaluate('darwin', { jobs }), [false]);
+  const separator = g.sampledFrom(['/', '//', '/./', '///.//./']);
+  const dir = tc.draw(g.sampledFrom(['profiles', 'profiles-old']));
+  const suffix = tc.draw(g.oneOf(identifier, g.sampledFrom(['', 'bin/../tool'])));
+  const path = ['nix', 'var', 'nix', dir, suffix].map(part => tc.draw(separator) + part).join('');
+  const job = tc.draw(g.booleans()) ? { Program: path } : { ProgramArguments: [path] };
+  assert.deepEqual(evaluate('darwin', { jobs: jobsFor(tc.draw(collection), job) }), [dir !== 'profiles']);
 });
 
 property('live-file-source', tc => {

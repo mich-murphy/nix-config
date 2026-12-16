@@ -4,7 +4,9 @@
 
 The user-unit check should reject `local-fs.target` regardless of whether a space or tab separates it from `default.target`.
 
-## Reproduce
+**Fixed.** `relationTargets` splits scalar and list entries on systemd’s space, tab, CR and LF separators. The tabbed example below now triggers the same assertion as the space-separated control.
+
+## Reproduce on the base revision
 
 Run from the repository root with the [test prerequisites](../tests/README.md).
 
@@ -18,7 +20,7 @@ nix eval --offline --impure --json --expr '
   in result.config.systemd.user.services.tab.Unit.After'
 ```
 
-## Observed
+## Observed before the fix
 
 Exit 0, output `"default.target\tlocal-fs.target"`. As a control, change the assignment to `services.tab.Unit.After = "default.target local-fs.target";` and read back that same option. Evaluation exits 1 with `references system-only target(s) local-fs.target`. Both cases extend the repository’s Linux home; neither starts a service. This is a validation gap, not evidence that the current deployed units are affected.
 
