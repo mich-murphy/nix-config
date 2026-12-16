@@ -15,7 +15,9 @@ node --test --test-name-pattern='^rollback-links$' activation.test.js
 CASES=1000 node --test ci.test.js
 ```
 
-The suite deliberately fails on the [reported counterexamples](../faults/). Existing flake checks do not run it. Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, or six for transitions that launch multiple real activations. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
+The suite still reports [rollback links](../faults/rollback-links.md), [profile disagreement](../faults/rollback-profile.md), [concurrent saves](../faults/settings-save-after-compare.md) and [incomplete Moshi status](../faults/integrations-moshi-omitted-target.md) (both platforms). Fixed findings remain as regression tests. Existing flake checks do not run this suite.
+
+Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, or six for transitions that launch multiple real activations. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
 
 ## Activation and recovery
 

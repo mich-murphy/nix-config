@@ -25,9 +25,4 @@ case ${0##*/} in
     esac
     ;;
   sleep) record sleep "$@" ;;
-  install)
-    record copy "$@"
-    [[ $# == 5 && $4 == "$ROOT/bin/moshi-hook" && $5 == "$HOME/.local/libexec/moshi-hook" ]] || exit 97
-    exec "$GNU_INSTALL" "$@"
-    ;;
 esac

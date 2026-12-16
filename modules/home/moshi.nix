@@ -124,9 +124,12 @@ in
   home.activation = {
     moshiHookCopy = lib.mkIf isLinux (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        if ! cmp -s ${exe} ${lib.escapeShellArg hookPath}; then
-          run install -D -m 755 ${exe} ${lib.escapeShellArg hookPath}
-        fi
+        (
+          hook=${lib.escapeShellArg hookPath}
+          if [[ ! -f $hook || -L $hook || $(stat -c %a "$hook") != 755 ]] || ! cmp -s ${exe} "$hook"; then
+            run install -DT -m 755 ${exe} "$hook"
+          fi
+        )
       ''
     );
 

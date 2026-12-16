@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { accessSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
+import { accessSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
   statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
@@ -46,15 +46,15 @@ function harness(platform, antigravity = false) {
   { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const actions = JSON.parse(readFileSync(output, 'utf8'));
   const { homeManager, bash, grep, coreutils, cmp } = actions;
-  const install = join(coreutils, 'install');
-  accessSync(install);
   mkdirSync(bin, { recursive: true });
   mkdirSync(annotate);
   const double = `#!${bash}\n${fixture}`;
-  for (const name of ['herdr', 'moshi-hook', 'install', 'sleep']) {
+  for (const name of ['herdr', 'moshi-hook', 'sleep']) {
     writeFileSync(join(bin, name), double, { mode: 0o755 });
   }
-  for (const [name, exe] of Object.entries({ bash, grep, mkdir: join(coreutils, 'mkdir'), cmp })) {
+  const tools = { bash, grep, cmp, mkdir: join(coreutils, 'mkdir'), install: join(coreutils, 'install'),
+    stat: join(coreutils, 'stat') };
+  for (const [name, exe] of Object.entries(tools)) {
     accessSync(exe);
     symlinkSync(exe, join(bin, name));
   }
@@ -80,7 +80,7 @@ function harness(platform, antigravity = false) {
     const { status: code, error, stderr, stdout } = spawnSync(bash, ['--noprofile', '--norc', join(dir, `${surface}.activate`)], {
       encoding: 'utf8', cwd: home, timeout: 5000,
       env: { HOME: home, PATH: bin, ROOT: dir, HM_BASH: join(homeManager, 'lib/bash/home-manager.sh'),
-        FIXTURE: join(here, 'integrations.sh'), GNU_INSTALL: install, LC_ALL: 'C' },
+        FIXTURE: join(here, 'integrations.sh'), LC_ALL: 'C' },
     });
     assert.ifError(error);
     assert.equal(code, 0, stderr || stdout);
@@ -97,7 +97,6 @@ const readPlugin = ['herdr', 'plugin', 'list', '--json', '--plugin', 'annotate']
 const hookReports = (names, status = 'current') => names.map(target => ({ target, status }));
 const readMoshi = h => ['moshi', h.hook, '', 'status', '--json'];
 const installMoshi = h => ['moshi', h.hook, '1', 'install', '--target', 'claude,codex,pi'];
-const copyHook = h => ['copy', '-D', '-m', '755', h.source, h.hook];
 const herdrTargets = ['pi', 'claude', 'codex', 'antigravity-cli'];
 
 for (const platform of ['darwin', 'linux']) {
@@ -172,7 +171,14 @@ for (const platform of ['darwin', 'linux']) {
     const h = harness(platform);
     h.reset();
     if (darwin) h.placeHook(); // Stand-in for the bundle already placed by copyApps.
-    else if (tc.draw(g.booleans())) h.placeHook('#!/bin/false\n'); // Replace a previous version, too.
+    else {
+      const prior = tc.draw(g.sampledFrom(['absent', 'old', 'symlink']));
+      if (prior === 'old') h.placeHook('#!/bin/false\n');
+      if (prior === 'symlink') {
+        mkdirSync(dirname(h.hook), { recursive: true });
+        symlinkSync(h.source, h.hook);
+      }
+    }
     const rows = targets.map(target => ({ target, status: stale[target] ? 'stale' : 'current' }));
     const report = hooks => h.status('moshi-status', { hooks: [...hooks, { target: 'other', status: unrelated }],
       socketPath: ready ? socket : `${socket}.missing` });
@@ -185,15 +191,20 @@ for (const platform of ['darwin', 'linux']) {
     }
     writeFileSync(h.fail, '');
     const first = h.run('moshi');
-    assert.deepEqual(first.commands, darwin ? expected : [copyHook(h), ...expected]);
+    assert.deepEqual(first.commands, expected);
     assert.equal(first.stderr.includes('moshi-hook install failed'), repair, first.stderr);
     const serviceStep = first.trace.findIndex(c => c[0] === 'step' &&
       c[1] === (darwin ? 'setupLaunchAgents' : 'reloadSystemd'));
     assert.ok(serviceStep >= 0 && serviceStep < first.trace.findIndex(c => c[0] === 'moshi'));
+    if (!darwin) assert.ok(lstatSync(h.hook).isFile());
     assert.equal(statSync(h.hook).mode & 0o777, 0o755);
     assert.deepEqual(readFileSync(h.hook), readFileSync(h.source));
     rmSync(h.fail);
+    const installed = statSync(h.hook, { bigint: true });
     assert.deepEqual(h.run('moshi').commands, expected);
+    const replayed = statSync(h.hook, { bigint: true });
+    assert.equal(replayed.ino, installed.ino);
+    assert.equal(replayed.mtimeNs, installed.mtimeNs);
     report(hookReports(targets));
     assert.deepEqual(h.run('moshi').commands, [readMoshi(h)]);
   });
@@ -208,12 +219,14 @@ for (const platform of ['darwin', 'linux']) {
   });
 }
 
-test('integrations-linux-moshi-copy-restores-execute-mode', () => {
+property('integrations-linux-moshi-copy-restores-execute-mode', tc => {
   const h = harness('linux');
   h.reset();
-  h.placeHook(readFileSync(h.source), 0o644);
+  const mode = tc.draw(g.oneOf(g.sampledFrom([0o644, 0o755]), g.integers({ minValue: 0, maxValue: 0o777 })));
+  h.placeHook(readFileSync(h.source), mode);
   h.status('moshi-status', { hooks: hookReports(targets), socketPath: socket });
   const { commands, stderr } = h.run('moshi');
   assert.deepEqual({ mode: statSync(h.hook).mode & 0o777, commands, stderr },
-    { mode: 0o755, commands: [copyHook(h), readMoshi(h)], stderr: '' });
+    { mode: 0o755, commands: [readMoshi(h)], stderr: '' });
+  assert.deepEqual(readFileSync(h.hook), readFileSync(h.source));
 });
