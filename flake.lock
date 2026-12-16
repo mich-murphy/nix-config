@@ -406,6 +406,22 @@
         "type": "github"
       }
     },
+    "honeycomb-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795166843,
+        "narHash": "sha256-IywkbzE8J7tr27ZDA6uqDaLvo6hemw7jZOinhU0bYm0=",
+        "owner": "honeycombio",
+        "repo": "agent-skills",
+        "rev": "bfeca3a3cb5418c5f0c65871522ec8caa389871d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "honeycombio",
+        "repo": "agent-skills",
+        "type": "github"
+      }
+    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -613,17 +629,18 @@
         "antithesis-skills": "antithesis-skills",
         "bombadil": "bombadil",
         "hegel-skill": "hegel-skill",
+        "honeycomb-skills": "honeycomb-skills",
         "nixpkgs": [
           "nixpkgs"
         ],
         "pstack": "pstack"
       },
       "locked": {
-        "lastModified": 1797313336,
-        "narHash": "sha256-3xvj/k/fLmVLfA3FZ8t2zqP2zFelL0a2Y3o70mf1NAI=",
+        "lastModified": 1797394310,
+        "narHash": "sha256-8ovHbJEY3lq4+XPCWPK41dFKqEybhcj/GNoMPFavL/0=",
         "owner": "mich-murphy",
         "repo": "skills",
-        "rev": "a41bdd341d57eb0b58efaba4d3d80f513bb6a58b",
+        "rev": "da864c13d24ba9d8749ccc65ff8a6fe47c45cdf1",
         "type": "github"
       },
       "original": {
