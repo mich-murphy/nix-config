@@ -197,7 +197,7 @@ in
       extensions = [ ];
       markdown.mermaid = "final";
       packages = [
-        "git:github.com/mich-murphy/pi-extensions@d11deb8a583133133a08940c1e0015e710f03d7c"
+        "git:github.com/mich-murphy/pi-extensions@1748e24d9caa979d7e52e3542567e0b377f77154"
         "npm:@gotgenes/pi-subagents@27.0.0"
       ];
       quietStartup = true;
