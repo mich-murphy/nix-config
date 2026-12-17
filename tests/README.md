@@ -39,6 +39,13 @@ Hegel uses the deterministic CI profile without a local example database. The de
 
 [modules.test.js](modules.test.js) evaluates the actual Nix module functions with generated configuration. The checks cover activation references, systemd unit families and dependency spellings, launchd executable selection, live versus snapshot sources, Claude skill directory links and the log paths contributed to Mole’s whitelist. They do not start units or run the cleaner.
 
+## Fresh worktrees
+
+[worktree.test.js](worktree.test.js) exercises the shell script against
+disposable local Git repositories. It checks the remote commit, ref and
+`FETCH_HEAD` preservation, failure handling and the arguments sent to Herdr.
+A recording shell function stands in for Herdr; this suite never opens a workspace.
+
 ## CI scripts
 
 [ci.test.js](ci.test.js) runs the actual Bash scripts in temporary directories. [commands.sh](commands.sh) records subprocess arguments and substitutes command outcomes. The tests check manifest completeness, cleanup, proxy probe and stop commands, profile verification, tip selection, stale skips, retry and deploy outcomes. The workflow check reads the YAML and models GitHub’s default success condition. No real proxy, signal, upload, signing or deployment is involved.

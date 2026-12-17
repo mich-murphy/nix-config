@@ -62,7 +62,18 @@ let
   ++ lib.optional config.programs.antigravity-cli.enable "antigravity-cli";
 in
 {
-  home.packages = [ pkgs.herdr ];
+  home.packages = [
+    pkgs.herdr
+    (pkgs.writeShellApplication {
+      name = "fresh-worktree";
+      runtimeInputs = [
+        pkgs.coreutils
+        pkgs.git
+        pkgs.herdr
+      ];
+      text = builtins.readFile ../../config/herdr/fresh-worktree.sh;
+    })
+  ];
 
   xdg.configFile."herdr/config.toml".source = config.lib.nixConfig.file "config/herdr/config.toml";
   xdg.configFile."plannotator-tui/config.toml".source = plannotatorTuiConfig;

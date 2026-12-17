@@ -295,6 +295,20 @@ into a working copy, so an edit applies without a switch.
   `flake.lock`. Update with `nix flake update skills`. To try a local edit
   first, switch with `--override-input skills path:$HOME/dev/skills`.
 
+### Start an agent task
+
+- For a new Herdr workspace based on the current `origin/main`, run
+  `fresh-worktree fix/gateway ../gateway-fix`. Use a new branch and a new
+  directory under an existing parent. The command fetches the remote commit
+  without updating local branches, tracking refs or `FETCH_HEAD`. It stops
+  if the fetch fails. If Herdr fails after checkout, the worktree stays:
+  retry with `herdr worktree open --cwd "$PWD" --path "$PWD/../gateway-fix"`.
+  Use Herdr's normal flow for existing branches or a different base.
+- In Pi, run `/property-audit` for the repository or scope it, for example
+  `/property-audit push-to-main checks`. This expands a [prompt](config/agents/property-audit.md)
+  for local tests and fault reports, not fixes or hosted runs. It doesn't
+  restrict tool permissions. Run `/reload` in sessions open during a switch.
+
 ### Windows and desktops
 
 - Key bindings are in `config/skhd/skhdrc`, `config/rex/init.lua` and
