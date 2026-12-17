@@ -25,13 +25,13 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "plannotator-tui";
-  version = "0.23.0";
+  version = "0.24.0";
 
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "plannotator-tui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-vRDvSlLJ7Hs9gnHnz1GwuMOTiyBH9Sf2ZXBJQNHkYjE=";
+    hash = "sha256-Ys6WJpspPb754aiaafxEHFOrRQ7e1gKcyXhktWwELPU=";
   };
 
   cargoPatches = [
@@ -41,7 +41,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ../../overlays/patches/plannotator-tui/test-races.patch
   ];
 
-  cargoHash = "sha256-jVjIFbMeLRCxopNQ9aH1aq3483pmLvdJp+14fnuq/t4=";
+  cargoHash = "sha256-BGM7OyP0GcN1N4Jkgn6eQ2pQ56kdkuC3xYSsLXDa4dk=";
 
   cargoBuildFlags = [
     "-p"
@@ -51,6 +51,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "-p"
     "plannotator-tui"
   ];
+
+  postPatch = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    substituteInPlace crates/plannotator-tui/src/agent_homes.rs \
+      --replace-fail '"/bin/ps"' '"${ps}/bin/ps"'
+  '';
 
   preBuild = ''
     export LIBGIT2_NO_VENDOR=0

@@ -57,7 +57,7 @@
       "obsidian"
       "zotero"
       "tailscale-app"
-      "thaw@beta"
+      "thaw"
       "firefox"
       "google-chrome"
       "iina"
