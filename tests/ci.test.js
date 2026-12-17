@@ -211,7 +211,8 @@ property('proxy-start', tc => runner(tc, ({ root, run }) => {
   const failed = tc.draw(g.booleans());
   const start = run('nixcache', ['start'], { READY: ready, FAIL: failed ? 'build' : '' });
   assert.equal(start.code === 0, !failed && ready <= 30);
-  assert.deepEqual(start.calls[0].slice(0, 2), ['build', '.#nixcache']);
+  assert.deepEqual(start.calls[0], ['build', '--no-update-lock-file', '.#nixcache',
+    '--out-link', `${root}/nixcache`, '--option', 'substituters', 'https://cache.nixos.org']);
   const probes = Array(failed ? 0 : Math.min(30, ready)).fill(['probe', '-fsS', 'http://127.0.0.1:18765/nix-cache-info']);
   assert.deepEqual(start.calls.slice(1), probes);
   if (!failed) assert.match(readFileSync(`${root}/nixcache.pid`, 'utf8'), /^\d+\n$/);
