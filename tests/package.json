@@ -1,0 +1,12 @@
+{
+  "name": "nix-config-properties",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.js"
+  },
+  "devDependencies": {
+    "@hegeldev/hegel": "0.6.6",
+    "yaml": "2.9.1"
+  }
+}

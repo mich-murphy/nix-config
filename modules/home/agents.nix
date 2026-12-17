@@ -157,9 +157,14 @@ in
 
   programs.codex = {
     enable = true;
-    package = agentPkgs.codex;
-    mutableSettings = true;
-    settings.check_for_update_on_startup = false;
+    package = pkgs.symlinkJoin {
+      inherit (agentPkgs.codex) pname version meta;
+      paths = [ agentPkgs.codex ];
+      nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+      postBuild = ''
+        wrapProgram "$out/bin/codex" --add-flags "-c check_for_update_on_startup=false"
+      '';
+    };
   };
 
   programs.antigravity-cli = {

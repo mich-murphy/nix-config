@@ -75,7 +75,6 @@ in
         "linkGeneration"
         "claudeCodeSettings"
         "piCodingAgentMutableSettings"
-        "codexMutableSettings"
       ]
       ''
         ${lib.optionalString config.programs.antigravity-cli.enable ''

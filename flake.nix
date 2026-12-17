@@ -243,7 +243,7 @@
         sshUser = "dev";
         remoteBuild = false;
         profiles.home.path =
-          deployPkgs.deploy-rs.lib.activate.home-manager
+          import ./modules/home/deploy.nix deployPkgs.deploy-rs.lib.activate
             self.homeConfigurations."dev@dev-01";
       };
 
