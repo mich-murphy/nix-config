@@ -55,8 +55,6 @@ then move the date on a month. Check the pins outside `flake.lock` too:
 
 - [ ] GitHub Actions: check each release SHA and version comment, and the
       [Tailscale Linux amd64 archive and checksum](https://pkgs.tailscale.com/stable/).
-- [ ] Pi: check [pi-extensions](https://github.com/mich-murphy/pi-extensions/commits/main)
-      and [pi-subagents](https://www.npmjs.com/package/@gotgenes/pi-subagents).
 - [ ] [Moshi](README.md#moshi), [devbox](https://github.com/namespacelabs/devbox/releases)
       and [nixcache](https://public.namespaceblobs.com/nixcache/releases/latest/nixcache.json):
       verify each platform's digest.
