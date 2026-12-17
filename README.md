@@ -191,10 +191,10 @@ nix develop --command prek run --all-files
 nix flake check --no-update-lock-file
 ```
 
-On pull requests, `check` validates the lock and flake and runs the hooks.
-The two native `build` jobs build every check once per system. Pushes to
-`main` also sign, cache and deploy dev-01. The Mac never builds Linux:
-Bombadil reads files it builds during evaluation.
+On pull requests, `check` runs the hooks. Each native `build` job runs
+`nix flake check` with the committed lock. Pushes to `main` also sign,
+cache and deploy dev-01. The Mac never builds Linux. Don't use `--no-build`
+for Linux: Bombadil reads files it builds during evaluation.
 
 ## Update dependencies
 

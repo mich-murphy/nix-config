@@ -33,9 +33,6 @@ jobs:
       - name: Start Namespace's cache proxy
         if: runner.environment == 'self-hosted'
         run: .github/nixcache.sh start
-      - name: Validate the flake before the native builds
-        if: github.event_name == 'pull_request'
-        run: nix flake check --no-update-lock-file --no-build
       - name: Build checks on manual runs
         if: github.event_name == 'workflow_dispatch'
         run: nix flake check --no-update-lock-file --print-build-logs
@@ -59,7 +56,11 @@ jobs:
       - *install-nix
       - name: Start Namespace's cache proxy
         run: .github/nixcache.sh start
-      - name: Build checks
+      - name: Check the flake and build native checks
+        if: github.event_name == 'pull_request'
+        run: nix flake check --no-update-lock-file --print-build-logs
+      - name: Build checks and record paths to sign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: .github/push-cache.sh build "${{ matrix.system }}" "$RUNNER_TEMP/paths"
       - name: Sign and push them to the cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
