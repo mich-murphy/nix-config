@@ -62,8 +62,8 @@ host.
 
    ```sh
    cd ~/dev/nix-config
-   nix flake check --no-write-lock-file
-   sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake .#mut1ny
+   nix flake check --no-update-lock-file
+   sudo nix run .#darwinConfigurations.mut1ny.config.system.build.darwin-rebuild -- switch --flake .#mut1ny
    ```
 
 7. Log out and back in, so that macOS loads the new keyboard shortcuts.
@@ -80,7 +80,7 @@ host.
     over the link.
 
     ```sh
-    herdr plugin install -y lmilojevicc/herdr-splits.nvim --ref v0.5.4
+    herdr plugin install -y lmilojevicc/herdr-splits.nvim --ref 4556fc0e7d4895fd8c86a1727dd9104c39e6e7d4
     ```
 
 If a switch stops with `Existing file ... would be clobbered`, move that file
@@ -157,7 +157,7 @@ This skips three things the `deploy` job does:
 
 ## Make a change
 
-1. Run `prek run --all-files` and `nix flake check`. See [Checks](#checks).
+1. Run the [checks](#checks).
 2. Commit. Otherwise the recorded revision ends in `-dirty`.
 3. Run `sudo darwin-rebuild switch --flake .`. If the switch changes the
    substituters or keys in `modules/darwin/nix.nix`, restart the daemon with
@@ -186,12 +186,32 @@ To see which revision each host runs:
 
 ## Checks
 
-Run `prek run --all-files` for the hooks in `prek.toml`, and `nix flake check`
-for the current system's checks in `flake.nix`. The Mac never builds Linux.
-CI runs the hooks, then evaluates and builds every check on a native runner
-for each system in `.github/workflows/check.yml`; pushes to `main` also sign,
-cache, and deploy dev-01. No runner evaluates another system's hosts, because
-Bombadil's build reads files it builds during evaluation.
+```sh
+nix develop --command prek run --all-files
+nix flake check --no-update-lock-file
+```
+
+On pull requests, `check` validates the lock and flake and runs the hooks.
+The two native `build` jobs build every check once per system. Pushes to
+`main` also sign, cache and deploy dev-01. The Mac never builds Linux:
+Bombadil reads files it builds during evaluation.
+
+## Update dependencies
+
+Run `nix flake update --refresh` and review `flake.lock`. It pins the host
+packages, development shell, direnv and nix-direnv. Use
+`nix shell --inputs-from . nixpkgs#<tool>` for one-off commands, as the
+hooks do. Keep the SHA-pinned Determinate Nix action in
+`.github/workflows/check.yml` on the same release as the flake.
+
+Keep [Determinate](https://github.com/DeterminateSystems/determinate#readme)
+and [llm-agents](https://github.com/numtide/llm-agents.nix#binary-cache)
+on their own locked Nixpkgs revisions. Changing them changes the store paths
+their caches serve. The skills flake owns Bombadil's toolchain pins.
+
+Update Pi's Git commit and npm version in `modules/home/agents.nix`, then
+run `pi update --extensions` after activation. Homebrew, App Store apps,
+marketplace plugins and the live Neovim checkout aren't locked by Nix.
 
 ## Live configuration
 
@@ -269,6 +289,8 @@ Each switch uninstalls any Homebrew package or App Store app that
 installed by hand
 ([nix-darwin issue 1860](https://github.com/nix-darwin/nix-darwin/issues/1860)).
 Before a switch, list what it removes. No output means it removes nothing.
+If migrating from `thaw@beta`, run `brew uninstall --cask thaw@beta` before
+switching: the stable `thaw` cask conflicts with it.
 
 ```sh
 nix eval --raw .#darwinConfigurations.mut1ny.config.homebrew.brewfile |
@@ -280,7 +302,7 @@ nix eval --raw .#darwinConfigurations.mut1ny.config.homebrew.brewfile |
 | Package | Patch directory | Upstream base | Build after refresh |
 | --- | --- | --- | --- |
 | JankyBorders | `overlays/patches/jankyborders` | tag `v1.9.0` of `FelixKratz/JankyBorders` | `make`, then `nix build .#jankyborders` |
-| plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.23.0` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
+| plannotator-tui | `overlays/patches/plannotator-tui` | tag `v0.24.0` of `plannotator/plannotator-tui` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then `nix build .#plannotator-tui` |
 
 Each patch is one `git format-patch` commit, listed in apply order in the Nix
 file.
@@ -334,10 +356,10 @@ login. Presets are in `config/llama/models.ini`, with model paths relative to
 Nix doesn't manage the model files. To fetch them on a new Mac:
 
 ```sh
-hf=https://huggingface.co/unsloth
+hf=https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/resolve/5bc3e238d916f48a861bac2f8a1990a0e9b7e98d
 fetch() { curl -fL --create-dirs -C - -o ~/models/$1 "$hf/$2?download=true"; }
-fetch qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf Qwen3.6-35B-A3B-MTP-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf
-fetch qwen3.6-35b-a3b/mmproj-F16.gguf Qwen3.6-35B-A3B-MTP-GGUF/resolve/main/mmproj-F16.gguf
+fetch qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf
+fetch qwen3.6-35b-a3b/mmproj-F16.gguf mmproj-F16.gguf
 base=https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/ed59f92082b1e93c0e96d60a8b11aab089b52f09/IQ3_XXS
 for shard in 00001 00002; do
   file=Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-$shard-of-00002.gguf

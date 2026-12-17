@@ -18,12 +18,14 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || 'nscloud-ubuntu-24.04-amd64-16x32' }}
     steps:
-      - name: Checkout repository
+      - &checkout
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04 # v3.24.5
+      - &install-nix
+        name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
         with:
           extra-conf: |
             substituters = https://cache.nixos.org?priority=30 http://127.0.0.1:18765?priority=35 https://cache.numtide.com?priority=45
@@ -31,10 +33,14 @@ jobs:
       - name: Start Namespace's cache proxy
         if: runner.environment == 'self-hosted'
         run: .github/nixcache.sh start
+      - name: Validate the flake before the native builds
+        if: github.event_name == 'pull_request'
+        run: nix flake check --no-update-lock-file --no-build
+      - name: Build checks on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: nix flake check --no-update-lock-file --print-build-logs
       - name: Run commit hooks
         run: nix shell --inputs-from . nixpkgs#prek --command prek run --all-files
-      - name: Check flake
-        run: nix flake check --print-build-logs --no-write-lock-file
 
   build:
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -49,16 +55,8 @@ jobs:
             system: x86_64-linux
     runs-on: ${{ matrix.runner }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04 # v3.24.5
-        with:
-          extra-conf: |
-            substituters = https://cache.nixos.org?priority=30 http://127.0.0.1:18765?priority=35 https://cache.numtide.com?priority=45
-            extra-trusted-public-keys = nix-config-1:Ep0gTwAfKkQdxskDLpCKv+y5rgtysgE3Z45edow+wVw= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+      - *checkout
+      - *install-nix
       - name: Start Namespace's cache proxy
         run: .github/nixcache.sh start
       - name: Build checks
@@ -83,17 +81,8 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@d807decd753207f0fad037e6bef17ded35c92b04 # v3.24.5
-        with:
-          extra-conf: |
-            substituters = https://cache.nixos.org?priority=30 http://127.0.0.1:18765?priority=35 https://cache.numtide.com?priority=45
-            extra-trusted-public-keys = nix-config-1:Ep0gTwAfKkQdxskDLpCKv+y5rgtysgE3Z45edow+wVw= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
-            always-allow-substitutes = true
+      - *checkout
+      - *install-nix
       - name: Start Namespace's cache proxy
         run: .github/nixcache.sh start
       - name: Fetch dev-01's profile and check its signatures
@@ -101,6 +90,9 @@ jobs:
       - name: Join the tailnet as an ephemeral tag:ci node
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
+          version: "1.106.6"
+          sha256sum: c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7
+          use-cache: "false"
           oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
           audience: api.tailscale.com/${{ vars.TS_DEPLOY_CLIENT_ID }}
           tags: tag:ci

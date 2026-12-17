@@ -5,7 +5,7 @@ dir=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
 
 case ${1:-} in
   start)
-    nix build .#nixcache --out-link "$dir/nixcache" --option substituters https://cache.nixos.org
+    nix build --no-update-lock-file .#nixcache --out-link "$dir/nixcache" --option substituters https://cache.nixos.org
     nohup "$dir/nixcache/bin/nixcache" -foreground \
       -cache-upstream local-only \
       -cache_dir "$dir/nixcache-dir" \
