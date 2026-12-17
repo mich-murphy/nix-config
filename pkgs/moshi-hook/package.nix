@@ -6,15 +6,15 @@
   testers,
 }:
 let
-  version = "0.4.82";
+  version = "0.4.86";
   sources = {
     aarch64-darwin = {
       url = "https://cdn.getmoshi.app/hook/v${version}/moshi-hook-app_Darwin_arm64.tar.gz";
-      hash = "sha256-1YDnZ+GvSOR8QLVjZTaPy7NXfbwxMVfy0i7G08WIM70=";
+      hash = "sha256-FzevDwfGnuRHjmhP5KMlEzEgcQwTMrrxArr5wLD2Yjs=";
     };
     x86_64-linux = {
       url = "https://cdn.getmoshi.app/hook/v${version}/moshi-hook_Linux_x86_64.tar.gz";
-      hash = "sha256-4pkt83BvyAM3Pwe67FvHKEuHBMEYpR60hBIE7lZegEg=";
+      hash = "sha256-b3ftd13UoTvomwblHlXo6VpttOgemw8J/R3eFQ4d3L0=";
     };
   };
   system = stdenvNoCC.hostPlatform.system;
@@ -38,7 +38,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       ''
         mkdir -p $out/Applications $out/bin
         cp -R MoshiHook.app $out/Applications/
-        for exe in moshi-hook mata; do
+        for exe in moshi-hook mata moshi-tunnel; do
           if [ -e $out/Applications/MoshiHook.app/Contents/MacOS/$exe ]; then
             ln -s $out/Applications/MoshiHook.app/Contents/MacOS/$exe $out/bin/$exe
           fi
@@ -47,6 +47,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     else
       ''
         install -Dm755 moshi-hook $out/bin/moshi-hook
+        install -Dm755 moshi-tunnel $out/bin/moshi-tunnel
       ''
   )
   + ''

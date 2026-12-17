@@ -1,4 +1,4 @@
-From 0d445485df86046aaeac99e9d4b7f34fd8fda6e3 Mon Sep 17 00:00:00 2001
+From 7b10a2c4275b6881bf80334482f626529de93a2d Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:29:53 +1100
 Subject: [PATCH] feat(render): fenced mermaid blocks drawn as text with [ui]
@@ -24,7 +24,7 @@ A top-level mermaid fence is drawn by boxmaid (pinned =0.1.1) as box-drawing tex
  create mode 100644 samples/diagrams.md
 
 diff --git a/Cargo.lock b/Cargo.lock
-index a93129c..ab33371 100644
+index c9dffc0..ec07852 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -204,6 +204,15 @@ version = "0.2.4"
@@ -44,7 +44,7 @@ index a93129c..ab33371 100644
  name = "bstr"
  version = "1.13.1"
 @@ -1623,6 +1632,7 @@ name = "plannotator-tui"
- version = "0.23.0"
+ version = "0.24.0"
  dependencies = [
   "anyhow",
 + "boxmaid",
@@ -52,10 +52,10 @@ index a93129c..ab33371 100644
   "diffs-syntect",
   "diffs-two-face",
 diff --git a/README.md b/README.md
-index 2d00d5f..463a47b 100644
+index 96f86e0..183bafc 100644
 --- a/README.md
 +++ b/README.md
-@@ -665,6 +665,19 @@ # ~/.config/plannotator-tui/config.toml
+@@ -672,6 +672,19 @@ # ~/.config/plannotator-tui/config.toml
  or a quote too. Top-level code also shows its language at the top right when there is
  room, and a line too long for the column continues on the next row.
  
@@ -76,7 +76,7 @@ index 2d00d5f..463a47b 100644
  and a narrower pane still narrows it:
  
 diff --git a/crates/plannotator-tui/Cargo.toml b/crates/plannotator-tui/Cargo.toml
-index 6973626..a105e3f 100644
+index 9f16157..d89bae4 100644
 --- a/crates/plannotator-tui/Cargo.toml
 +++ b/crates/plannotator-tui/Cargo.toml
 @@ -40,6 +40,9 @@ two-face = { package = "diffs-two-face", version = "0.1.0", default-features = f
@@ -90,10 +90,10 @@ index 6973626..a105e3f 100644
  [target.'cfg(unix)'.dependencies]
  # Already in the tree through crossterm; polls the terminal for a hang-up (src/hangup.rs) and
 diff --git a/crates/plannotator-tui/src/app/input.rs b/crates/plannotator-tui/src/app/input.rs
-index bbf77cc..a98bd59 100644
+index ed0959e..5ef5791 100644
 --- a/crates/plannotator-tui/src/app/input.rs
 +++ b/crates/plannotator-tui/src/app/input.rs
-@@ -725,7 +725,15 @@ pub(super) fn finish_selection(&mut self) {
+@@ -727,7 +727,15 @@ pub(super) fn finish_selection(&mut self) {
          };
          let source = &self.open.doc.source;
          let end_char = source.get(hi..).and_then(|s| s.chars().next()).map_or(1, char::len_utf8);
@@ -163,7 +163,7 @@ index 74b53c3..5cba260 100644
      // From here a code review's git runs in the background, off the terminal.
      plannotator_tui_review::children::screen_taken(true);
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index 4b7469d..d8e8c90 100644
+index 9c5006f..738c209 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
 @@ -64,6 +64,8 @@ pub(crate) struct UiConfig {
@@ -464,10 +464,10 @@ index 7d53971..ec1a465 100644
              if top != Some(block.top) {
                  last_offset = None;
 diff --git a/crates/plannotator-tui/src/main.rs b/crates/plannotator-tui/src/main.rs
-index 080387d..1890d19 100644
+index 406949e..a4aa35c 100644
 --- a/crates/plannotator-tui/src/main.rs
 +++ b/crates/plannotator-tui/src/main.rs
-@@ -8,6 +8,7 @@
+@@ -9,6 +9,7 @@
  mod config;
  mod decorate;
  mod delivery;

@@ -1,4 +1,4 @@
-From b6a9a7ef0e7bcbd959545eeea72214254d0a64d2 Mon Sep 17 00:00:00 2001
+From 9d0f33892d32dcd61fba636730d8074a05426938 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Fri, 11 Dec 2026 14:49:40 +1100
 Subject: [PATCH] fix(test): wait for colouring in look tests and find git/cat
@@ -90,7 +90,7 @@ index 522f56d..4c872e9 100644
      let below = rows.iter().position(|r| text(r).contains("print(add(1, 2))")).expect("last line") + 1;
      assert!(below < footer, "the file is shorter than the screen");
 diff --git a/crates/plannotator-tui/tests/rex_hc_review.rs b/crates/plannotator-tui/tests/rex_hc_review.rs
-index 890d795..f7babf6 100644
+index 2c62432..49df840 100644
 --- a/crates/plannotator-tui/tests/rex_hc_review.rs
 +++ b/crates/plannotator-tui/tests/rex_hc_review.rs
 @@ -5,6 +5,8 @@
@@ -102,7 +102,7 @@ index 890d795..f7babf6 100644
  use std::path::{Path, PathBuf};
  use std::process::{Command, Output, Stdio};
  
-@@ -78,13 +80,38 @@ fn repo(root: &Path) -> PathBuf {
+@@ -78,6 +80,31 @@ fn repo(root: &Path) -> PathBuf {
      repo
  }
  
@@ -133,7 +133,8 @@ index 890d795..f7babf6 100644
 +
  /// Run the binary with the fakes first on `PATH` and the agent working in `folder`.
  fn plannotator(root: &Path, fake: &Path, folder: &Path, args: &[&str]) -> Output {
-     Command::new(env!("CARGO_BIN_EXE_plannotator-tui"))
+     command(root, fake, folder, args).output().expect("runs")
+@@ -90,7 +117,7 @@ fn command(root: &Path, fake: &Path, folder: &Path, args: &[&str]) -> Command {
          .args(args)
          .current_dir(root)
          .stdin(Stdio::null())

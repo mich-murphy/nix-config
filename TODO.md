@@ -38,7 +38,6 @@ Open work only. Last reviewed on 2026-12-07.
 - [ ] Add the unifi-controller key and the docker-host `ansible` key to
       1Password, then give each host an entry in `modules/home/mac/ssh.nix`.
 - [ ] With Tailscale up, test `ssh docker-host true` and `ssh truenas true`.
-- [ ] Replace the `thaw@beta` cask with `thaw` once Thaw 3 is stable.
 - [ ] Check in System Settings that Siri is off after a switch.
 
 ## Agents
@@ -51,26 +50,20 @@ Open work only. Last reviewed on 2026-12-07.
 
 ## Updates
 
-On or after 2027-01-16, check each pin. Bump any that are behind, then move
-the date on a month.
+On or after 2027-01-17, [update dependencies](README.md#update-dependencies),
+then move the date on a month. Check the pins outside `flake.lock` too:
 
-- [ ] GitHub Actions in `.github/workflows/check.yml`: checkout v7.0.1,
-      determinate-nix-action v3.24.5. Update each SHA and version comment
-      together from `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
-- [ ] Flake inputs: run `nix flake update` in its own pull request.
-- [ ] Moshi 0.4.78: see [Moshi](README.md#moshi).
-- [ ] plannotator-tui 0.21.1: compare with its
-      [releases](https://github.com/plannotator/plannotator-tui/releases), then
-      see [Update patched packages](README.md#update-patched-packages).
-- [ ] herdr-splits.nvim v0.5.4: compare with its
-      [tags](https://github.com/lmilojevicc/herdr-splits.nvim/tags), then
-      reinstall it on each host.
-- [ ] Annotate `55662ac`: compare with herdr-annotate's
-      [main branch](https://github.com/plannotator/herdr-annotate/commits/main).
-      Bump `rev`, `hash`, the runtime's `version` and `cargoHash`.
-- [ ] JankyBorders v1.9.0: if a newer
-      [release](https://github.com/FelixKratz/JankyBorders/releases) exists,
-      drop each patch it makes redundant.
+- [ ] GitHub Actions: check each release SHA and version comment.
+- [ ] [Moshi](README.md#moshi), [devbox](https://github.com/namespacelabs/devbox/releases)
+      and [nixcache](https://public.namespaceblobs.com/nixcache/releases/latest/nixcache.json):
+      verify each platform's digest.
+- [ ] [plannotator-tui](https://github.com/plannotator/plannotator-tui/releases)
+      and [Annotate](https://github.com/plannotator/herdr-annotate/commits/main):
+      update together. Check the Rust runtime version and Cargo hashes.
+- [ ] [JankyBorders](https://github.com/FelixKratz/JankyBorders/releases):
+      [refresh the patches](README.md#update-patched-packages) if needed.
+- [ ] [herdr-splits.nvim](https://github.com/lmilojevicc/herdr-splits.nvim/tags):
+      update the install command and reinstall on both hosts.
 
 ## Decisions
 

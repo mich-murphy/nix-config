@@ -224,6 +224,7 @@
         {
           default = pkgs.mkShellNoCC {
             packages = [
+              pkgs.prek
               pkgs.nixf-diagnose
               pkgs.nixfmt
               pkgs.nvd
