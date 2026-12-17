@@ -291,16 +291,17 @@ into a working copy, so an edit applies without a switch.
 - A switch removes any Dock icon that `modules/darwin/system.nix` doesn't
   declare.
 - To try a JankyBorders value without a switch, run `borders <option>=<value>`.
-- Skills and the Bombadil binary come from the `skills` input, locked in
+- Skills, the Pi audit prompt and Bombadil come from the `skills` input, locked in
   `flake.lock`. Update with `nix flake update skills`. To try a local edit
   first, switch with `--override-input skills path:$HOME/dev/skills`.
 
 ### Audit properties in Pi
 
 Run `/property-audit` for the repository or narrow the scope with
-`/property-audit push-to-main checks`. This expands a [prompt](config/agents/property-audit.md)
-for local tests and fault reports, not fixes or hosted runs. It doesn't
-restrict tool permissions. Run `/reload` in sessions open during a switch.
+`/property-audit push-to-main checks`. Pi expands the template from
+`~/dev/skills/prompts/property-audit.md` into a request for local tests and
+fault reports, not fixes or hosted runs. It doesn't restrict tool permissions.
+Run `/reload` in sessions open during a switch.
 
 ### Windows and desktops
 
