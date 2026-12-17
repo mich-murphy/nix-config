@@ -52,6 +52,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "plannotator-tui"
   ];
 
+  postPatch = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    substituteInPlace crates/plannotator-tui/src/agent_homes.rs \
+      --replace-fail '"/bin/ps"' '"${ps}/bin/ps"'
+  '';
+
   preBuild = ''
     export LIBGIT2_NO_VENDOR=0
     unset LIBSQLITE3_SYS_USE_PKG_CONFIG
