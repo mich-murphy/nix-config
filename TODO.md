@@ -53,8 +53,7 @@ Open work only. Last reviewed on 2026-12-07.
 On or after 2027-01-17, [update dependencies](README.md#update-dependencies),
 then move the date on a month. Check the pins outside `flake.lock` too:
 
-- [ ] GitHub Actions: check each release SHA and version comment, and the
-      [Tailscale Linux amd64 archive and checksum](https://pkgs.tailscale.com/stable/).
+- [ ] GitHub Actions: check each release SHA and version comment.
 - [ ] [Moshi](README.md#moshi), [devbox](https://github.com/namespacelabs/devbox/releases)
       and [nixcache](https://public.namespaceblobs.com/nixcache/releases/latest/nixcache.json):
       verify each platform's digest.

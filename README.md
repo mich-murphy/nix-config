@@ -80,7 +80,7 @@ host.
     over the link.
 
     ```sh
-    herdr plugin install -y lmilojevicc/herdr-splits.nvim --ref 4556fc0e7d4895fd8c86a1727dd9104c39e6e7d4
+    herdr plugin install -y lmilojevicc/herdr-splits.nvim --ref v0.5.4
     ```
 
 If a switch stops with `Existing file ... would be clobbered`, move that file
@@ -358,10 +358,10 @@ login. Presets are in `config/llama/models.ini`, with model paths relative to
 Nix doesn't manage the model files. To fetch them on a new Mac:
 
 ```sh
-hf=https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/resolve/5bc3e238d916f48a861bac2f8a1990a0e9b7e98d
+hf=https://huggingface.co/unsloth
 fetch() { curl -fL --create-dirs -C - -o ~/models/$1 "$hf/$2?download=true"; }
-fetch qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf
-fetch qwen3.6-35b-a3b/mmproj-F16.gguf mmproj-F16.gguf
+fetch qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf Qwen3.6-35B-A3B-MTP-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf
+fetch qwen3.6-35b-a3b/mmproj-F16.gguf Qwen3.6-35B-A3B-MTP-GGUF/resolve/main/mmproj-F16.gguf
 base=https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/resolve/ed59f92082b1e93c0e96d60a8b11aab089b52f09/IQ3_XXS
 for shard in 00001 00002; do
   file=Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-$shard-of-00002.gguf

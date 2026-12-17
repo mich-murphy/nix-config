@@ -91,9 +91,6 @@ jobs:
       - name: Join the tailnet as an ephemeral tag:ci node
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
-          version: "1.106.6"
-          sha256sum: c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7
-          use-cache: "false"
           oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
           audience: api.tailscale.com/${{ vars.TS_DEPLOY_CLIENT_ID }}
           tags: tag:ci
