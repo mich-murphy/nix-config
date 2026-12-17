@@ -636,11 +636,11 @@
         "pstack": "pstack"
       },
       "locked": {
-        "lastModified": 1797546144,
+        "lastModified": 1797551355,
         "narHash": "sha256-BAQw3wjOZY0acM5ngFVepTI1uuz2/2ZZzSjT1Wqk45c=",
         "owner": "mich-murphy",
         "repo": "skills",
-        "rev": "9f353095cd085d8ea08dfee5b8d2851a723303a0",
+        "rev": "a9f82467f7529e502b3247830152292bc88c7f59",
         "type": "github"
       },
       "original": {
