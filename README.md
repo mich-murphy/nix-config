@@ -278,8 +278,7 @@ into a working copy, so an edit applies without a switch.
 
 - Stop settings writers before switching or deploying. A switch resets declared
   Claude Code and Pi keys. If it reports `changed during activation`, check
-  the saved data before retrying. A [late save](faults/settings-save-after-compare.md)
-  can be lost even on success.
+  the saved data before retrying. A late save can be lost even on success.
 - The packaged `codex` passes `-c check_for_update_on_startup=false`. It
   overrides the file for that invocation, not other installations. Check
   `command -v codex` if another binary takes precedence. Home Manager
