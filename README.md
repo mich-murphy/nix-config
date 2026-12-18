@@ -297,9 +297,9 @@ into a working copy, so an edit applies without a switch.
 
 ### Audit properties in Pi
 
-Run `/property-audit` for the repository or narrow the scope with
-`/property-audit push-to-main checks`. Pi expands the template from
-`~/dev/skills/prompts/property-audit.md` into a request for local tests and
+Run `/property-test-audit` for the repository or narrow the scope with
+`/property-test-audit push-to-main checks`. Pi expands the template from
+`~/dev/skills/prompts/property-test-audit.md` into a request for local tests and
 fault reports, not fixes or hosted runs. It doesn't restrict tool permissions.
 Run `/reload` in sessions open during a switch.
 

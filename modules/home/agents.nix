@@ -36,7 +36,8 @@ in
     ".pi/agent/AGENTS.md".source = agentFile;
     "${piDir}/agents/comment-sicko.md".source = "${skillPkgs.agents}/comment-sicko.md";
     "${piDir}/extensions/pi-router".source = "${piRouter}";
-    "${piDir}/prompts/property-audit.md".source = "${inputs.skills}/prompts/property-audit.md";
+    "${piDir}/prompts/property-test-audit.md".source =
+      "${inputs.skills}/prompts/property-test-audit.md";
     "${piDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
