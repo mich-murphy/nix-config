@@ -177,6 +177,21 @@
             fi
             touch "$out"
           '';
+      noWorkingNotesCheck =
+        pkgs:
+        pkgs.runCommand "no-working-notes" { } ''
+          pattern='(^|/)(faults|scratchbook|scratch|\.scratch|notes|agent-notes|findings|writeups|handoff)/|^(GARDEN_REPORT|NOTES|SCRATCH[^/]*|HANDOFF[^/]*|[^/]+-notes)\.md$'
+          bad=$(
+            cd ${self}
+            find . -mindepth 1 ! -type d | sed 's|^\./||' | sort | grep -iE "$pattern" || true
+          )
+          if [ -n "$bad" ]; then
+            printf '%s\n' "$bad"
+            echo "Keep working notes out of the repo; put them in the PR description or an issue instead."
+            exit 1
+          fi
+          touch "$out"
+        '';
       piPackageFor = {
         aarch64-darwin =
           let
@@ -401,6 +416,7 @@
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
           nix-cache-config = nixCacheConfigCheck pkgsFor.${system};
           pi-router-types = piRouterTypesCheck pkgsFor.${system} piPackageFor.${system};
+          no-working-notes = noWorkingNotesCheck pkgsFor.${system};
         }
         // hostChecks.${system}
       );

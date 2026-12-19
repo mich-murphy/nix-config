@@ -108,6 +108,13 @@ hooks = [
     entry = "nix shell --inputs-from . nixpkgs#nixf-diagnose --command nixf-diagnose",
     types = ["nix"],
   },
+  {
+    id = "no-working-notes",
+    name = "no working notes or agent write-ups in repo",
+    language = "system",
+    entry = "sh -c 'bad=$(git ls-files | grep -iE \"$1\" || true); if [ -n \"$bad\" ]; then printf \"%s\\n\" \"$bad\"; echo \"Keep working notes out of the repo; put them in the PR description or an issue instead.\"; exit 1; fi' _ '(^|/)(faults|scratchbook|scratch|\\.scratch|notes|agent-notes|findings|writeups|handoff)/|^(GARDEN_REPORT|NOTES|SCRATCH[^/]*|HANDOFF[^/]*|[^/]+-notes)\\.md$'",
+    pass_filenames = false,
+  },
 ]
 
 [[repos]]
