@@ -430,6 +430,23 @@ done
 curl -fsS 'http://127.0.0.1:9931/models?reload=1' >/dev/null
 ```
 
+### Development agent telemetry
+
+On the Mac, `claude` is wrapped by `pkgs/dev-agent-telemetry` so that Claude
+Code, and Pi turns that run through it, export their events to a collector on
+`127.0.0.1:14318`. The launchd agent `dev-agent-collector` keeps only sessions
+in `bsncraft/businesscraft` and `bsncraft/infra` and only metadata (tokens,
+cost, durations, tool names, branch, Linear issue, Pi session). It drops
+identity, prompts, responses and tool content, then sends the rest to the
+Honeycomb dataset `businesscraft-dev-agent`. It reads the ingest key from the
+keychain item `honeycomb-bsncraft-dev-agent`:
+
+```sh
+security add-generic-password -U -s honeycomb-bsncraft-dev-agent -a "$USER" -w
+```
+
+Its log is `~/Library/Logs/dev-agent-collector.log`.
+
 ## Build Docker images on dev-01
 
 `hosts/dev-01/namespace.nix` adds `ns-buildx`, which runs `nsc docker buildx`

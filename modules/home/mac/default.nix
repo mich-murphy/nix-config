@@ -9,5 +9,6 @@
     ./packages.nix
     ./mole.nix
     ./namespace.nix
+    ./dev-agent-telemetry.nix
   ];
 }

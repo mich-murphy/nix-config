@@ -414,6 +414,8 @@
           moshi-hook-version = pkgsFor.${system}.moshi-hook.tests.version;
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
+          dev-agent-telemetry-redaction = pkgsFor.${system}.dev-agent-telemetry.tests.redaction;
+          dev-agent-telemetry-wrapper = pkgsFor.${system}.dev-agent-telemetry.tests.wrapper;
           nix-cache-config = nixCacheConfigCheck pkgsFor.${system};
           pi-router-types = piRouterTypesCheck pkgsFor.${system} piPackageFor.${system};
           no-working-notes = noWorkingNotesCheck pkgsFor.${system};
