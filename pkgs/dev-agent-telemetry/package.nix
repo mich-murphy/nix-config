@@ -135,7 +135,7 @@ let
   wrapClaude =
     claude:
     symlinkJoin {
-      name = "claude-code-with-telemetry-${claude.version}";
+      name = "claude-code-with-telemetry-${lib.getVersion claude}";
       paths = [ claude ];
       postBuild = ''
         rm $out/bin/claude
@@ -168,7 +168,7 @@ let
       '';
       inherit (claude) meta;
       passthru = claude.passthru or { } // {
-        inherit (claude) version;
+        version = lib.getVersion claude;
       };
     };
 
