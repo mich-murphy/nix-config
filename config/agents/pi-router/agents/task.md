@@ -1,5 +1,5 @@
 ---
-description: Complete a small, self-contained lookup or transformation with a checkable result
+description: Complete a small, self-contained lookup or transformation with a checkable result. Reads files only, with no shell or web access
 tools: read, grep, find, ls
 model: claude/claude-5.5-haiku
 thinking: medium

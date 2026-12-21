@@ -4,6 +4,7 @@ import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { getAgentDir, parseFrontmatter, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const roles = ["build", "review", "Explore", "task"];
+const providers = ["openai", "claude"];
 
 function matchingDefinition(role: string) {
   const filename = role + ".md";
@@ -18,7 +19,7 @@ function matchingDefinition(role: string) {
 
 export default function guard(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
-    if (event.toolName !== "subagent") return;
+    if (event.toolName !== "subagent" || event.input.resume) return;
     const input = event.input;
     const name = String(input.subagent_type).toLowerCase();
     const role = roles.find((candidate) => candidate.toLowerCase() === name);
@@ -28,45 +29,33 @@ export default function guard(pi: ExtensionAPI) {
       block: true,
       reason: `${role}: ${reason}. No agent started. Return control to the parent; do not substitute a model.`,
     });
-    if (input.resume) return refuse("use a new session for this role");
     const defaults = matchingDefinition(role);
     if (!defaults) return refuse("the role file is missing or differs from the staged definition");
 
-    const pin = input.model ?? defaults.model;
+    const requested = input.model ?? defaults.model;
     const effort = input.thinking ?? defaults.thinking;
-    const model = ctx.modelRegistry.getAvailable().find((m) => `${m.provider}/${m.id}` === pin);
-    if (
-      !model ||
-      model.api === "pi-virtual" ||
-      ctx.modelRegistry.find(model.provider, model.id) !== model
-    ) {
-      return refuse(`${pin} is not an available exact physical model`);
+    const matches = ctx.modelRegistry
+      .getAvailable()
+      .filter(
+        (m) =>
+          providers.includes(m.provider) &&
+          (`${m.provider}/${m.id}` === requested || m.id === requested),
+      );
+    if (matches.length > 1) {
+      const pins = matches.map((m) => `${m.provider}/${m.id}`).join(" or ");
+      return refuse(`${requested} is ambiguous; name ${pins}`);
     }
-    if (model.provider !== "openai" && model.provider !== "claude") {
-      return refuse(`${pin} is outside the configured providers`);
+    const model = matches[0] && ctx.modelRegistry.find(matches[0].provider, matches[0].id);
+    if (!model || model.api === "pi-virtual") {
+      return refuse(`${requested} is not an available physical ${providers.join(" or ")} model`);
     }
+    const pin = `${model.provider}/${model.id}`;
     if (model.provider === "openai" && !ctx.modelRegistry.isUsingOAuth(model)) {
       return refuse(`${pin} requires the OpenAI subscription login`);
     }
-    if (!getSupportedThinkingLevels(model).some((level) => level === effort)) {
-      return refuse(`${pin} does not support ${effort} effort`);
-    }
-    if (pin !== defaults.model || effort !== defaults.thinking) {
-      const approved =
-        ctx.hasUI &&
-        (await ctx.ui.confirm(
-          `Override ${role} for this call?`,
-          `Use ${pin} (${effort}) instead of ${defaults.model} (${defaults.thinking})?`,
-        ));
-      if (!approved) return refuse(`${pin} (${effort}) needs operator approval`);
-      if (
-        !ctx.modelRegistry.getAvailable().includes(model) ||
-        ctx.modelRegistry.find(model.provider, model.id) !== model ||
-        (model.provider === "openai" && !ctx.modelRegistry.isUsingOAuth(model)) ||
-        !matchingDefinition(role)
-      ) {
-        return refuse("the role or model changed during approval");
-      }
+    const levels = getSupportedThinkingLevels(model);
+    if (!levels.some((level) => level === effort)) {
+      return refuse(`${pin} does not support ${effort} effort; it supports ${levels.join(", ")}`);
     }
     input.subagent_type = role;
     input.model = pin;
