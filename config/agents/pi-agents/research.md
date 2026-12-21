@@ -2,7 +2,7 @@
 description: Research a question on the web and report what the sources say, with links. Can read local files but has no shell
 tools: read, grep, find, ls, codemode, mcp__exa__*, mcp__parallel__*
 model: openai/gpt-6.3-astra
-thinking: high
+thinking: medium
 inherit_context: false
 locked: inherit_context
 prompt_mode: replace
