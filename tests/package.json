@@ -6,8 +6,6 @@
     "test": "node --test *.test.js"
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-coding-agent": "1.10.0",
     "@hegeldev/hegel": "0.6.6",
     "yaml": "2.9.1"
   }

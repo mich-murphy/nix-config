@@ -192,62 +192,6 @@
           fi
           touch "$out"
         '';
-      piPackageFor = {
-        aarch64-darwin =
-          let
-            darwin = self.darwinConfigurations.mut1ny.config;
-          in
-          darwin.home-manager.users.${darwin.system.primaryUser}.programs.pi-coding-agent.package;
-        x86_64-linux = self.homeConfigurations."dev@dev-01".config.programs.pi-coding-agent.package;
-      };
-      piRouterTypesCheck =
-        pkgs: pi:
-        let
-          tsconfig = pkgs.writeText "tsconfig.json" (
-            builtins.toJSON {
-              compilerOptions = {
-                noEmit = true;
-                strict = true;
-                module = "nodenext";
-                moduleResolution = "nodenext";
-                target = "es2022";
-                skipLibCheck = true;
-                types = [ "node" ];
-              };
-              include = [ "pi-router/**/*.ts" ];
-            }
-          );
-          packageJson = pkgs.writeText "package.json" (builtins.toJSON { type = "module"; });
-        in
-        pkgs.runCommand "pi-router-types"
-          {
-            nativeBuildInputs = [
-              pkgs.nodejs
-              pkgs.typescript
-            ];
-          }
-          ''
-            export HOME=$TMPDIR
-            mkdir -p deps work
-            cp ${pi.src}/package.json deps/package.json
-            cp ${pi.npmDeps}/package-lock.json deps/package-lock.json
-            (
-              cd deps
-              npm ci --offline --ignore-scripts --cache ${pi.npmDeps} --no-audit --no-fund --progress=false
-            )
-            cp -r ${./config/agents/pi-router} work/pi-router
-            cp ${tsconfig} work/tsconfig.json
-            cp ${packageJson} work/package.json
-            mv deps/node_modules work/node_modules
-            mkdir -p work/node_modules/@earendil-works
-            ln -s ${pi.src} work/node_modules/@earendil-works/pi-coding-agent
-            cd work
-            if ! tsc -p .; then
-              echo "config/agents/pi-router/index.ts does not type-check against pinned Pi ${pi.version}" >&2
-              exit 1
-            fi
-            touch "$out"
-          '';
       skillsPathsCheck =
         pkgs: home:
         let
@@ -415,7 +359,6 @@
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
           nix-cache-config = nixCacheConfigCheck pkgsFor.${system};
-          pi-router-types = piRouterTypesCheck pkgsFor.${system} piPackageFor.${system};
           no-working-notes = noWorkingNotesCheck pkgsFor.${system};
         }
         // hostChecks.${system}

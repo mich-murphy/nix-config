@@ -17,7 +17,7 @@ CASES=1000 node --test ci.test.js
 
 Expect a nonzero exit from `settings-save-after-compare`: concurrent saves can still be lost for Claude Code and Pi. Fixed findings remain as regression tests. Existing flake checks do not run this suite.
 
-Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, six for transitions that launch multiple real activations, or up to 1,000 for the in-process Pi role guard. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
+Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, or six for transitions that launch multiple real activations. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
 
 ## Activation and recovery
 
@@ -38,10 +38,6 @@ Hegel uses the deterministic CI profile without a local example database. The de
 ## Module policies
 
 [modules.test.js](modules.test.js) evaluates the actual Nix module functions with generated configuration. The checks cover activation references, systemd unit families and dependency spellings, launchd executable selection, live versus snapshot sources, Claude skill directory links and the log paths contributed to Mole’s whitelist. They do not start units or run the cleaner.
-
-## Pi role guard
-
-[pi-router.test.js](pi-router.test.js) loads the real guard against Pi's own model registry, offline and with placeholder credentials. The Claude provider is a stand-in, but the registry returns a new object for each of its lookups, as it does for `pi-claude`. The checks cover role defaults, explicit models, short model names and resumes starting without a prompt. They also cover refusal of unavailable, virtual or ambiguous models and changed role files, and that each refusal starts with its cause so that `pi-feedback` groups refusals by cause. No subagent or model runs.
 
 ## CI scripts
 
