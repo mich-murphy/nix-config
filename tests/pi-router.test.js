@@ -220,6 +220,38 @@ property('changed-role-file-is-refused', async tc => {
   }
 }, 200);
 
+const apiKeyOnly = states.find(state => state.openai === 'apiKey' && state.claude === 'ready');
+const ambiguous = { registry: await registryFor('subscription', 'absent', runtime =>
+  runtime.registerProvider('claude', stubProvider(['gpt-6.2-sol', 'gpt-6.3-astra']))) };
+const refusals = {
+  'role file changed': async (tc, name) => {
+    const path = join(agentDir, 'agents', `${name}.md`);
+    writeFileSync(path, 'changed');
+    try {
+      return await call({ subagent_type: name, model: tc.draw(modelName) }, ready);
+    } finally {
+      cpSync(join(source, 'agents', `${name}.md`), path);
+    }
+  },
+  'ambiguous model': (tc, name) => call(
+    { subagent_type: name, model: tc.draw(g.sampledFrom(['gpt-6.2-sol', 'gpt-6.3-astra'])) }, ambiguous),
+  'model not available': (tc, name) => call(
+    { subagent_type: name, model: `${tc.draw(g.sampledFrom(['', 'claude/', 'openai/']))}missing-${tc.draw(g.text())}` }, ready),
+  'login required': (tc, name) => call(
+    { subagent_type: name, model: key(tc.draw(g.sampledFrom(usable(ready).filter(m => m.provider === 'openai')))) }, apiKeyOnly),
+  'effort not supported': (tc, name) => call(
+    { subagent_type: name, model: key(tc.draw(g.sampledFrom(usable(ready)))), thinking: `no-${tc.draw(g.text())}` }, ready),
+};
+
+property('refusals-group-by-cause', async tc => {
+  const cause = tc.draw(g.sampledFrom(Object.keys(refusals)));
+  const { blocked, reason } = await refusals[cause](tc, tc.draw(role));
+  assert.equal(blocked, true);
+  const fixed = `pi-router refused this role: ${cause}. No agent started. Return control to the parent; do not substitute a model.`;
+  assert.ok(fixed.length >= 96);
+  assert.equal(reason.slice(0, fixed.length), fixed);
+});
+
 property('other-calls-are-untouched', async tc => {
   const other = tc.draw(g.booleans());
   const type = other ? tc.draw(role) : tc.draw(g.sampledFrom(['general-purpose', 'Plan', 'comment-sicko', 'builder']));

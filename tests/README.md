@@ -41,7 +41,7 @@ Hegel uses the deterministic CI profile without a local example database. The de
 
 ## Pi role guard
 
-[pi-router.test.js](pi-router.test.js) loads the real guard against Pi's own model registry, offline and with placeholder credentials. The Claude provider is a stand-in, but the registry returns a new object for each of its lookups, as it does for `pi-claude`. The checks cover role defaults, explicit models, short model names and resumes starting without a prompt. They also cover refusal of unavailable, virtual or ambiguous models and changed role files. No subagent or model runs.
+[pi-router.test.js](pi-router.test.js) loads the real guard against Pi's own model registry, offline and with placeholder credentials. The Claude provider is a stand-in, but the registry returns a new object for each of its lookups, as it does for `pi-claude`. The checks cover role defaults, explicit models, short model names and resumes starting without a prompt. They also cover refusal of unavailable, virtual or ambiguous models and changed role files, and that each refusal starts with its cause so that `pi-feedback` groups refusals by cause. No subagent or model runs.
 
 ## CI scripts
 

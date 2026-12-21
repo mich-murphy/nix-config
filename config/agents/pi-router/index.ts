@@ -25,12 +25,15 @@ export default function guard(pi: ExtensionAPI) {
     const role = roles.find((candidate) => candidate.toLowerCase() === name);
     if (!role) return;
 
-    const refuse = (reason: string) => ({
+    // pi-feedback groups failures by their first 96 characters, so the cause leads and details trail.
+    const refuse = (cause: string, detail: string) => ({
       block: true,
-      reason: `${role}: ${reason}. No agent started. Return control to the parent; do not substitute a model.`,
+      reason: `pi-router refused this role: ${cause}. No agent started. Return control to the parent; do not substitute a model. ${role}: ${detail}.`,
     });
     const defaults = matchingDefinition(role);
-    if (!defaults) return refuse("the role file is missing or differs from the staged definition");
+    if (!defaults) {
+      return refuse("role file changed", "the role file is missing or differs from the staged definition");
+    }
 
     const requested = input.model ?? defaults.model;
     const effort = input.thinking ?? defaults.thinking;
@@ -43,19 +46,25 @@ export default function guard(pi: ExtensionAPI) {
       );
     if (matches.length > 1) {
       const pins = matches.map((m) => `${m.provider}/${m.id}`).join(" or ");
-      return refuse(`${requested} is ambiguous; name ${pins}`);
+      return refuse("ambiguous model", `${requested} is ambiguous; name ${pins}`);
     }
     const model = matches[0] && ctx.modelRegistry.find(matches[0].provider, matches[0].id);
     if (!model || model.api === "pi-virtual") {
-      return refuse(`${requested} is not an available physical ${providers.join(" or ")} model`);
+      return refuse(
+        "model not available",
+        `${requested} is not an available physical ${providers.join(" or ")} model`,
+      );
     }
     const pin = `${model.provider}/${model.id}`;
     if (model.provider === "openai" && !ctx.modelRegistry.isUsingOAuth(model)) {
-      return refuse(`${pin} requires the OpenAI subscription login`);
+      return refuse("login required", `${pin} requires the OpenAI subscription login`);
     }
     const levels = getSupportedThinkingLevels(model);
     if (!levels.some((level) => level === effort)) {
-      return refuse(`${pin} does not support ${effort} effort; it supports ${levels.join(", ")}`);
+      return refuse(
+        "effort not supported",
+        `${pin} does not support ${effort} effort; it supports ${levels.join(", ")}`,
+      );
     }
     input.subagent_type = role;
     input.model = pin;
