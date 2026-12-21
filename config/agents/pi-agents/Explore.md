@@ -1,4 +1,5 @@
 ---
+display_name: explore
 description: Trace code paths and verify source locations without changing files. Has no shell or web access
 tools: read, grep, find, ls
 model: openai/gpt-6-luna
