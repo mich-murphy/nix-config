@@ -1,5 +1,5 @@
 ---
-description: Review a supplied change against its base for reproducible regressions
+description: Review a supplied change against its base for reproducible regressions. Has no shell, so put the diff in the prompt or a file it can read
 tools: read, grep, find, ls
 model: openai/gpt-6.3-astra
 thinking: high

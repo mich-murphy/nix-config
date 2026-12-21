@@ -10,7 +10,7 @@ let
   agentFile = config.lib.nixConfig.file "config/agents/AGENTS.md";
   skillPkgs = inputs.skills.packages.${pkgs.stdenv.hostPlatform.system};
   piDir = config.programs.pi-coding-agent.configDir;
-  piRouter = ../../config/agents/pi-router;
+  piAgents = ../../config/agents/pi-agents;
   piThemeName = "tokyonight-night";
   upstreamPiTheme = lib.importJSON "${config.lib.tokyonight.extras}/pi/tokyonight_night.json";
   piTheme = lib.recursiveUpdate upstreamPiTheme {
@@ -35,15 +35,14 @@ in
     ".gemini/AGENTS.md".source = agentFile;
     ".pi/agent/AGENTS.md".source = agentFile;
     "${piDir}/agents/comment-sicko.md".source = "${skillPkgs.agents}/comment-sicko.md";
-    "${piDir}/extensions/pi-router".source = "${piRouter}";
     "${piDir}/prompts/property-test-audit.md".source =
       "${inputs.skills}/prompts/property-test-audit.md";
     "${piDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
   }
-  // lib.genAttrs' (builtins.attrNames (builtins.readDir (piRouter + "/agents"))) (
-    file: lib.nameValuePair "${piDir}/agents/${file}" { source = "${piRouter}/agents/${file}"; }
+  // lib.genAttrs' (builtins.attrNames (builtins.readDir piAgents)) (
+    file: lib.nameValuePair "${piDir}/agents/${file}" { source = "${piAgents}/${file}"; }
   )
   // lib.genAttrs' inputs.skills.lib.names (
     name: lib.nameValuePair ".claude/skills/${name}" { source = "${skillPkgs.default}/${name}"; }
