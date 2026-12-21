@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { getAgentDir, parseFrontmatter, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const roles = ["build", "review", "Explore", "task"];
+const roles = ["build", "review", "Explore", "task", "research"];
 const providers = ["openai", "claude"];
 
 function matchingDefinition(role: string) {

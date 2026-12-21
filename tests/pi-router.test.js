@@ -31,6 +31,7 @@ const defaults = {
   review: { model: 'openai/gpt-6.3-astra', thinking: 'high' },
   Explore: { model: 'openai/gpt-6-luna', thinking: 'high' },
   task: { model: 'claude/claude-5.5-haiku', thinking: 'medium' },
+  research: { model: 'openai/gpt-6.2-sol', thinking: 'high' },
 };
 const roles = Object.keys(defaults);
 const claudeIds = ['claude-5.5-haiku', 'claude-5.5-opus', 'claude-5.5-sonnet'];
