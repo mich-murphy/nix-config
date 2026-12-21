@@ -6,7 +6,7 @@
 - Prefer well-established, highly regarded packages to writing your own. Write your own only for a gap or advantage that you show evidence for.
 - Add nothing without a present need. State the benefit before you add it, and show evidence that it was realised before you call it done.
 - Change only the user's own customisations; leave upstream defaults alone.
-- Draw diagrams as Mermaid `flowchart TD`, each introduced by a sentence. Use at most 8 nodes, 3 arrows out of a node and one subgraph. Keep node labels under 25 characters and edge labels to 12. Don't use `accTitle`, `accDescr`, sequence diagrams or charts. If it won't fit, use a list or table.
+- Draw diagrams in Mermaid, each introduced by a sentence. Pick the type that suits the content: `flowchart TD` for steps, `sequenceDiagram` for exchanges between systems, `stateDiagram-v2` for states, `erDiagram` for data. Fit 78 columns. Don't use `accTitle`, `accDescr`, `gantt`, `quadrantChart` or `xychart-beta`.
 - Check facts against official docs or source for the version in use, and cite them. Mark anything unchecked as unverified.
 - Quote where the user made any decision you attribute to them.
 - Done means a clean working tree, merged branches and their worktrees removed, and one PR unless the changes can be reviewed separately.
