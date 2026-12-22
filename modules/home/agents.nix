@@ -190,10 +190,10 @@ in
       compaction.modelOverrides =
         lib.genAttrs
           (map (id: "claude/${id}") [
-            "claude-5.5-sonnet"
-            "claude-5.5-opus"
-            "claude-5.2-fable"
-            "claude-5.5-haiku"
+            "claude-sonnet"
+            "claude-opus"
+            "claude-fable"
+            "claude-haiku"
           ])
           (_: {
             reserveTokens = 616000;
