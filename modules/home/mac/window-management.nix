@@ -1,11 +1,22 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  skhdLog = "${config.home.homeDirectory}/Library/Logs/skhd.log";
   opaque = "0xff";
   transparent = "0x00000000";
 in
 {
   services = {
-    skhd.enable = true;
+    skhd = {
+      enable = true;
+      package = pkgs.skhd-zig;
+      errorLogFile = skhdLog;
+      outLogFile = skhdLog;
+    };
 
     jankyborders = {
       enable = true;

@@ -79,6 +79,7 @@ in
       "raycast"
       "linearmouse"
       "wispr-flow"
+      "fluidvoice"
       "nextcloud"
     ];
     masApps = {

@@ -309,6 +309,11 @@ Run `/reload` in sessions open during a switch.
 
 - Key bindings are in `config/skhd/skhdrc`, `config/rex/init.lua` and
   `config/herdr/config.toml`.
+- skhd is [skhd.zig](https://github.com/jackielii/skhd.zig), from
+  `pkgs/skhd-zig`. Its Homebrew cask stops the agent on every upgrade. Home
+  Manager runs the agent, so don't run `skhd --start-service`, which registers
+  a second one. If hotkeys stop, turn on skhd in **System Settings** >
+  **Privacy & Security** > **Device Control and Data Access**.
 - Docked, the external display has desktops 1 to 5, and the laptop display has
   one desktop for Teams and Slack. Undocked, the laptop has desktops 1 to 5,
   and Teams and Slack go to desktop 3. Set the desktop counts in Mission
@@ -325,7 +330,7 @@ Run `/reload` in sessions open during a switch.
 | Service | Log |
 | --- | --- |
 | yabai | `/tmp/yabai_<user>.err.log` |
-| skhd | `~/Library/Logs/skhd/skhd.err.log` |
+| skhd | `~/Library/Logs/skhd.log` |
 | JankyBorders | `~/Library/Logs/borders/` |
 | Moshi | `~/Library/Logs/moshi-hook.log` |
 | llama-server | `~/Library/Logs/llama-server.log` |

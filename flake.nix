@@ -108,6 +108,7 @@
             }
           ) self.darwinConfigurations
           // {
+            skhd-zig-version = pkgsFor.aarch64-darwin.skhd-zig.tests.version;
             skills-paths =
               let
                 darwin = self.darwinConfigurations.mut1ny;
@@ -145,7 +146,7 @@
             ;
         }
         // lib.optionalAttrs pkgsFor.${system}.stdenv.hostPlatform.isDarwin {
-          inherit (pkgsFor.${system}) jankyborders;
+          inherit (pkgsFor.${system}) jankyborders skhd-zig;
         }
       );
 
