@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::process::{Processes, Reading, System, Usage, read_tree};
 use crate::{
-    GB, MAX_REPLY, POLL, Session, TIMEOUT, label, parse_agents, parse_reply, parse_shell_pid,
-    percent_of_mac, read_reply, refresh,
+    GB, INTERVAL, MAX_REPLY, POLL, Session, TIMEOUT, label, parse_agents, parse_reply,
+    parse_shell_pid, percent_of_mac, read_reply, refresh,
 };
 
 const SHELL: i32 = 100;
@@ -356,6 +356,7 @@ fn a_cut_off_reply_is_an_error(tc: TestCase) {
 struct FakeHerdr {
     socket: PathBuf,
     reports: Arc<Mutex<Vec<Value>>>,
+    requests: Arc<AtomicUsize>,
     server: Option<JoinHandle<()>>,
 }
 
@@ -374,6 +375,8 @@ impl FakeHerdr {
         let listener = UnixListener::bind(&socket).unwrap();
         let reports = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&reports);
+        let requests = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&requests);
         let server = thread::spawn(move || {
             let mut shown = HashMap::new();
             for stream in listener.incoming() {
@@ -383,6 +386,7 @@ impl FakeHerdr {
                 let Ok(request) = serde_json::from_str::<Value>(&line) else {
                     break;
                 };
+                count.fetch_add(1, Ordering::Relaxed);
                 let params = &request["params"];
                 let pane = params["pane_id"].as_str().unwrap_or_default();
                 let result = match request["method"].as_str().unwrap() {
@@ -416,6 +420,7 @@ impl FakeHerdr {
         Self {
             socket,
             reports,
+            requests,
             server: Some(server),
         }
     }
@@ -482,7 +487,7 @@ fn a_bad_reply_for_one_session_does_not_stop_the_others(tc: TestCase) {
             "pane_id": pane,
             "source": "herdr-load",
             "tokens": { "cpu": "0%", "ram": "6.0G" },
-            "ttl_ms": 15_000,
+            "ttl_ms": 30_000,
         })
     });
     assert_eq!(herdr.take_reports(), expected);
@@ -577,6 +582,27 @@ fn a_failed_reading_is_skipped_and_the_next_covers_the_gap() {
         shown.collect::<Vec<_>>()
     });
     assert_eq!(seen, [vec![], vec![], vec![json!("50%")]]);
+}
+
+/// Works out the longest gap from the number of requests, because waiting for real would take half
+/// a minute.
+#[test]
+fn labels_outlast_slow_replies_for_ten_sessions() {
+    let herdr = FakeHerdr::start(&["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    let mut sessions = HashMap::new();
+    let longest_gap = [(); 3].map(|()| {
+        let before = herdr.requests.load(Ordering::Relaxed);
+        refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions).unwrap();
+        let requests = herdr.requests.load(Ordering::Relaxed) - before;
+        INTERVAL + (TIMEOUT + POLL) * u32::try_from(requests).unwrap()
+    });
+    let longest_gap = longest_gap.into_iter().max().unwrap();
+    let reports = herdr.take_reports();
+    assert_eq!(reports.len(), 20);
+    for report in reports {
+        let expiry = Duration::from_millis(report["ttl_ms"].as_u64().unwrap());
+        assert!(expiry > longest_gap, "{expiry:?} <= {longest_gap:?}");
+    }
 }
 
 #[test]

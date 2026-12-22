@@ -18,7 +18,9 @@ const INTERVAL: Duration = Duration::from_secs(5);
 const TIMEOUT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(100);
 const MAX_REPLY: usize = 1 << 24;
-const EXPIRY_MS: u64 = 15_000;
+/// Longer than the gap between two updates when Herdr takes the whole [`TIMEOUT`] to answer each
+/// request for ten sessions.
+const EXPIRY_MS: u64 = 30_000;
 const SHOW_PERCENT: u64 = 5;
 const HIDE_PERCENT: u64 = 3;
 const QUIET_TENTHS_OF_GB: u64 = 50;
