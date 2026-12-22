@@ -5,10 +5,10 @@ mod process;
 mod tests;
 
 use std::collections::HashMap;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, thread};
 
 use process::{Processes, Reading, System, read_tree};
@@ -16,6 +16,8 @@ use serde_json::{Value, json};
 
 const INTERVAL: Duration = Duration::from_secs(5);
 const TIMEOUT: Duration = Duration::from_secs(2);
+const POLL: Duration = Duration::from_millis(100);
+const MAX_REPLY: usize = 1 << 24;
 const EXPIRY_MS: u64 = 15_000;
 const QUIET_PERCENT: u64 = 5;
 const QUIET_TENTHS_OF_GB: u64 = 50;
@@ -105,7 +107,7 @@ fn refresh_agent(
         };
         pid
     };
-    let at = process::now();
+    let at = system.now();
     let (total, hidden) = match read_tree(system, pid) {
         Reading::Tree { total, hidden }
             if previous.is_none_or(|session| session.start == total.start) =>
@@ -184,13 +186,37 @@ fn parse_shell_pid(result: &Value) -> Option<i32> {
 /// Herdr answers one request per connection, with one line of JSON.
 fn request(socket: &Path, method: &str, params: &Value) -> io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
-    stream.set_read_timeout(Some(TIMEOUT))?;
+    stream.set_read_timeout(Some(POLL))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
     let body = json!({ "id": "herdr-load", "method": method, "params": params });
     stream.write_all(format!("{body}\n").as_bytes())?;
-    let mut line = Vec::new();
-    BufReader::new(stream).read_until(b'\n', &mut line)?;
-    parse_reply(method, &line)
+    parse_reply(method, &read_reply(&mut stream, TIMEOUT)?)
+}
+
+/// `timeout` covers the whole reply, so one that trickles in can't stall every session. The stream's
+/// own read timeout must be [`POLL`], so that the deadline is checked that often. It is set before
+/// the request because macOS refuses to set one after Herdr hangs up.
+fn read_reply(stream: &mut UnixStream, timeout: Duration) -> io::Result<Vec<u8>> {
+    let deadline = Instant::now() + timeout;
+    let mut reply = Vec::new();
+    let mut chunk = [0; 16 * 1024];
+    while !reply.ends_with(b"\n") {
+        if Instant::now() >= deadline {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        let count = match stream.read(&mut chunk) {
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => continue,
+            result => result?,
+        };
+        if count == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        reply.extend_from_slice(&chunk[..count]);
+        if reply.len() > MAX_REPLY {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+    }
+    Ok(reply)
 }
 
 fn parse_reply(method: &str, line: &[u8]) -> io::Result<Value> {

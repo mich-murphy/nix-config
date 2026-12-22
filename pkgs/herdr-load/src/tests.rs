@@ -5,14 +5,16 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use hegel::extras::serde_json as gj;
 use hegel::{Database, Generator, Settings, TestCase, generators as gs};
 use serde_json::{Value, json};
 
-use crate::process::{Processes, Reading, Usage, read_tree};
+use crate::process::{Processes, Reading, System, Usage, read_tree};
 use crate::{
-    GB, Session, label, parse_agents, parse_reply, parse_shell_pid, percent_of_mac, refresh,
+    GB, MAX_REPLY, POLL, Session, TIMEOUT, label, parse_agents, parse_reply, parse_shell_pid,
+    percent_of_mac, read_reply, refresh,
 };
 
 const SHELL: i32 = 100;
@@ -33,13 +35,16 @@ struct Process {
 }
 
 /// Processes that fork, work and exit, including between the calls that make up one reading.
-/// As on macOS, an exiting process adds its CPU time to its parent.
+/// As on macOS, an exiting process adds its CPU time to its parent. PIDs are reused at once, except
+/// for hidden processes: a hidden PID reused between two readings can't be detected, and macOS
+/// works through all the other PIDs first.
 struct World<'a> {
     tc: &'a TestCase,
     processes: BTreeMap<i32, Process>,
     next_pid: i32,
+    clock: u64,
     allow_hidden: bool,
-    changes_during_reads: u32,
+    disturbances: u32,
     readable_work: u64,
     all_work: u64,
 }
@@ -58,9 +63,10 @@ impl<'a> World<'a> {
         Self {
             tc,
             processes: BTreeMap::from([(SHELL, root()), (STRANGER, root())]),
-            next_pid: 300,
+            next_pid: 10_000,
+            clock: 1,
             allow_hidden,
-            changes_during_reads: 0,
+            disturbances: 0,
             readable_work: 0,
             all_work: 0,
         }
@@ -85,13 +91,20 @@ impl<'a> World<'a> {
     fn fork(&mut self, parent: i32) {
         let hidden = self.allow_hidden && self.tc.draw(gs::booleans());
         let memory = self.tc.draw(gs::integers::<u64>().max_value(1000));
+        self.clock += 1;
         let usage = Usage {
-            start: 2,
+            start: self.clock,
             cpu: 0,
             memory,
         };
+        let pid = if hidden {
+            self.next_pid
+        } else {
+            let mut pids = 300..;
+            pids.find(|pid| !self.processes.contains_key(pid)).unwrap()
+        };
         self.processes.insert(
-            self.next_pid,
+            pid,
             Process {
                 parent,
                 hidden,
@@ -128,18 +141,23 @@ impl<'a> World<'a> {
             .collect()
     }
 
+    fn disturbed(&mut self) -> bool {
+        let disturbed = self.disturbances > 0 && self.tc.draw(gs::booleans());
+        self.disturbances -= u32::from(disturbed);
+        disturbed
+    }
+
     fn maybe_change(&mut self) {
-        if self.changes_during_reads > 0 && self.tc.draw(gs::booleans()) {
-            self.changes_during_reads -= 1;
+        if self.disturbed() {
             self.change();
         }
     }
 
-    /// Fewer changes than attempts, so a reading must always succeed.
+    /// Fewer changes and failures than attempts, so a reading must always succeed.
     fn read_while_changing(&mut self, at: u64) -> Session {
-        self.changes_during_reads = 4;
+        self.disturbances = 4;
         let session = self.read(at).0;
-        self.changes_during_reads = 0;
+        self.disturbances = 0;
         session
     }
 
@@ -159,13 +177,20 @@ impl<'a> World<'a> {
 }
 
 impl Processes for World<'_> {
-    fn children(&mut self, pid: i32) -> Vec<i32> {
+    fn now(&self) -> u64 {
+        self.clock
+    }
+
+    fn children(&mut self, pid: i32) -> io::Result<Vec<i32>> {
         self.maybe_change();
+        if self.disturbed() {
+            return Err(io::Error::from_raw_os_error(libc::ENOMEM));
+        }
         let children = self
             .processes
             .iter()
             .filter(|(_, child)| child.parent == pid);
-        children.map(|(pid, _)| *pid).collect()
+        Ok(children.map(|(pid, _)| *pid).collect())
     }
 
     fn usage(&mut self, pid: i32) -> io::Result<Usage> {
@@ -222,17 +247,13 @@ fn hidden_processes_never_cause_a_spike(tc: TestCase) {
     let least = world.readable_work - readable_before;
     let session = world.read_while_changing(ELAPSED);
     let most = world.all_work - all_before;
-    match session.percent_since(&previous, 1) {
-        Some(percent) => {
-            let least = percent_of_mac(least, ELAPSED, 1);
-            assert!((least..=percent_of_mac(most, ELAPSED, 1)).contains(&percent));
-        }
-        None => assert!(
-            previous
-                .hidden
-                .iter()
-                .any(|pid| !session.hidden.contains(pid))
-        ),
+    let mut hidden_before = previous.hidden.iter();
+    let hidden_exited = hidden_before.any(|pid| !session.hidden.contains(pid));
+    let percent = session.percent_since(&previous, 1);
+    assert_eq!(percent.is_none(), hidden_exited);
+    if let Some(percent) = percent {
+        let least = percent_of_mac(least, ELAPSED, 1);
+        assert!((least..=percent_of_mac(most, ELAPSED, 1)).contains(&percent));
     }
 }
 
@@ -259,7 +280,8 @@ fn percent_never_exceeds_the_whole_mac(tc: TestCase) {
 #[hegel::test(settings(2000))]
 fn numbers_show_unless_both_are_quiet(tc: TestCase) {
     let percent = tc.draw(gs::integers::<u64>().max_value(100));
-    let memory = tc.draw(gs::integers::<u64>().max_value(64 * GIB));
+    let most = tc.draw(gs::sampled_from(vec![8 * GIB, u64::MAX]));
+    let memory = tc.draw(gs::integers::<u64>().max_value(most));
     let displays_five_gb = u128::from(memory) * 20 >= GB * 99;
     assert_eq!(
         label(percent, memory).is_some(),
@@ -269,8 +291,9 @@ fn numbers_show_unless_both_are_quiet(tc: TestCase) {
 
 #[hegel::test(settings(2000))]
 fn shown_numbers_are_the_nearest_ones(tc: TestCase) {
-    let percent = tc.draw(gs::integers::<u64>().min_value(5).max_value(100));
-    let memory = tc.draw(gs::integers::<u64>());
+    let percent = tc.draw(gs::integers::<u64>().max_value(100));
+    let least = if percent < 5 { 5 * GIB } else { 0 };
+    let memory = tc.draw(gs::integers::<u64>().min_value(least));
     let (cpu, ram) = label(percent, memory).unwrap();
     assert_eq!(cpu, format!("{percent}%"));
     let (whole, tenth) = ram.strip_suffix('G').unwrap().split_once('.').unwrap();
@@ -290,18 +313,22 @@ fn label_matches_the_chosen_format() {
 
 #[hegel::test(settings(1000))]
 fn malformed_agents_are_skipped_and_the_rest_kept(tc: TestCase) {
-    let mut entries = tc.draw(gs::vecs(gj::values()).max_size(5));
-    let panes = tc.draw(gs::vecs(gs::text()).max_size(5));
-    for pane in &panes {
-        let at = tc.draw(gs::integers::<usize>().max_value(entries.len()));
-        entries.insert(at, json!({ "pane_id": pane, "terminal_id": "t" }));
+    let mut entries = Vec::new();
+    let mut expected = Vec::new();
+    for _ in 0..tc.draw(gs::integers::<u8>().max_value(8)) {
+        let (pane, terminal) = (tc.draw(gs::text()), tc.draw(gs::text()));
+        let mut entry = json!({ "pane_id": pane, "terminal_id": terminal });
+        let field = tc.draw(gs::sampled_from(vec!["pane_id", "terminal_id"]));
+        match tc.draw(gs::integers::<u8>().max_value(3)) {
+            0 => entry = json!([tc.draw(gj::values())]),
+            1 => drop(entry.as_object_mut().unwrap().remove(field)),
+            2 => entry[field] = json!([tc.draw(gj::values())]),
+            _ => expected.push((pane, terminal)),
+        }
+        entries.push(entry);
     }
-    let expected: Vec<String> = entries
-        .iter()
-        .filter_map(|entry| Some(entry.get("pane_id")?.as_str()?.to_owned()))
-        .collect();
-    let found = parse_agents(&json!({ "agents": entries }));
-    let found: Vec<String> = found.into_iter().map(|agent| agent.pane).collect();
+    let found = parse_agents(&json!({ "agents": entries })).into_iter();
+    let found: Vec<_> = found.map(|agent| (agent.pane, agent.terminal)).collect();
     assert_eq!(found, expected);
 }
 
@@ -330,9 +357,13 @@ struct FakeHerdr {
 }
 
 impl FakeHerdr {
-    /// Lists `panes`, whose shell PIDs are their positions plus 10. `broken` replies for the pane
-    /// named `bad`.
-    fn start(panes: &'static [&'static str], broken: Vec<u8>) -> Self {
+    fn start(panes: &'static [&'static str]) -> Self {
+        Self::start_broken(panes, "", Vec::new())
+    }
+
+    /// Lists `panes`, whose shell PIDs are their positions plus 10. Answers `method` with `broken`
+    /// for the pane named `bad`.
+    fn start_broken(panes: &'static [&'static str], method: &'static str, broken: Vec<u8>) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let socket = std::env::temp_dir().join(format!("hl{}-{id}", std::process::id()));
@@ -352,7 +383,7 @@ impl FakeHerdr {
                 let params = &request["params"];
                 let pane = params["pane_id"].as_str().unwrap_or_default();
                 let result = match request["method"].as_str().unwrap() {
-                    _ if pane == "bad" => {
+                    name if pane == "bad" && name == method => {
                         let _ = stream.write_all(&broken);
                         continue;
                     }
@@ -403,8 +434,12 @@ impl Drop for FakeHerdr {
 struct Same(Usage);
 
 impl Processes for Same {
-    fn children(&mut self, _: i32) -> Vec<i32> {
-        Vec::new()
+    fn now(&self) -> u64 {
+        self.0.start
+    }
+
+    fn children(&mut self, _: i32) -> io::Result<Vec<i32>> {
+        Ok(Vec::new())
     }
 
     fn usage(&mut self, _: i32) -> io::Result<Usage> {
@@ -432,23 +467,27 @@ fn a_bad_reply_for_one_session_does_not_stop_the_others(tc: TestCase) {
     if tc.draw(gs::booleans()) {
         broken.push(b'\n');
     }
-    let herdr = FakeHerdr::start(&["first", "bad", "last"], broken);
+    let methods = vec!["pane.process_info", "pane.report_metadata"];
+    let method = tc.draw(gs::sampled_from(methods));
+    let herdr = FakeHerdr::start_broken(&["first", "bad", "last"], method, broken);
     let mut sessions = HashMap::new();
     for _ in 0..2 {
         let _ = refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions);
     }
-    let reports = herdr.take_reports();
-    let labels: Vec<_> = reports
-        .iter()
-        .map(|report| (report["pane_id"].as_str(), report["tokens"]["ram"].as_str()))
-        .collect();
-    let expected = [(Some("first"), Some("6.0G")), (Some("last"), Some("6.0G"))];
-    assert_eq!(labels, expected);
+    let expected = ["first", "last"].map(|pane| {
+        json!({
+            "pane_id": pane,
+            "source": "herdr-load",
+            "tokens": { "cpu": "0%", "ram": "6.0G" },
+            "ttl_ms": 15_000,
+        })
+    });
+    assert_eq!(herdr.take_reports(), expected);
 }
 
 #[test]
 fn a_reused_process_id_starts_again_without_a_reading() {
-    let herdr = FakeHerdr::start(&["pane"], Vec::new());
+    let herdr = FakeHerdr::start(&["pane"]);
     let mut sessions = HashMap::new();
     let mut reports_after = |usage| {
         refresh(&herdr.socket, 1, &mut Same(usage), &mut sessions).unwrap();
@@ -467,7 +506,7 @@ fn a_reused_process_id_starts_again_without_a_reading() {
 fn a_restarted_herdr_starts_every_session_again() {
     let mut sessions = HashMap::new();
     let mut reports_from_new_herdr = || {
-        let herdr = FakeHerdr::start(&["pane"], Vec::new());
+        let herdr = FakeHerdr::start(&["pane"]);
         [(); 2].map(|()| {
             refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions).unwrap();
             herdr.take_reports().len()
@@ -479,7 +518,7 @@ fn a_restarted_herdr_starts_every_session_again() {
 
 #[test]
 fn numbers_are_removed_once_when_a_session_goes_quiet() {
-    let herdr = FakeHerdr::start(&["pane"], Vec::new());
+    let herdr = FakeHerdr::start(&["pane"]);
     let mut sessions = HashMap::new();
     let mut tokens_after = |usage| {
         refresh(&herdr.socket, 1, &mut Same(usage), &mut sessions).unwrap();
@@ -494,16 +533,91 @@ fn numbers_are_removed_once_when_a_session_goes_quiet() {
     assert_eq!(seen, [vec![], vec![shown], vec![removed], vec![]]);
 }
 
+/// A lone process, which can't be listed at all while `failing`.
+struct Flaky {
+    now: u64,
+    cpu: u64,
+    failing: bool,
+}
+
+impl Processes for Flaky {
+    fn now(&self) -> u64 {
+        self.now
+    }
+
+    fn children(&mut self, _: i32) -> io::Result<Vec<i32>> {
+        if self.failing {
+            return Err(io::Error::from_raw_os_error(libc::ENOMEM));
+        }
+        Ok(Vec::new())
+    }
+
+    fn usage(&mut self, _: i32) -> io::Result<Usage> {
+        Ok(Usage {
+            cpu: self.cpu,
+            ..BIG
+        })
+    }
+}
+
+#[test]
+fn a_failed_reading_is_skipped_and_the_next_covers_the_gap() {
+    let herdr = FakeHerdr::start(&["pane"]);
+    let mut sessions = HashMap::new();
+    let readings = [(100, 50, false), (200, 90, true), (300, 150, false)];
+    let seen = readings.map(|(now, cpu, failing)| {
+        let mut system = Flaky { now, cpu, failing };
+        refresh(&herdr.socket, 1, &mut system, &mut sessions).unwrap();
+        let reports = herdr.take_reports();
+        let shown = reports.iter().map(|report| report["tokens"]["cpu"].clone());
+        shown.collect::<Vec<_>>()
+    });
+    assert_eq!(seen, [vec![], vec![], vec![json!("50%")]]);
+}
+
+/// The shell's child exits just after it is listed, and a stranger takes its PID.
+struct Replaced {
+    listed: bool,
+}
+
+impl Processes for Replaced {
+    fn now(&self) -> u64 {
+        BIG.start
+    }
+
+    fn children(&mut self, pid: i32) -> io::Result<Vec<i32>> {
+        let first = pid == SHELL && !self.listed;
+        self.listed = true;
+        Ok(if first { vec![STRANGER] } else { Vec::new() })
+    }
+
+    fn usage(&mut self, pid: i32) -> io::Result<Usage> {
+        let start = BIG.start + u64::from(pid == STRANGER);
+        Ok(Usage { start, ..BIG })
+    }
+}
+
+#[test]
+fn a_stranger_with_a_reused_process_id_is_not_counted() {
+    let reading = read_tree(&mut Replaced { listed: false }, SHELL);
+    let hidden = Vec::new();
+    assert_eq!(reading, Reading::Tree { total: BIG, hidden });
+}
+
 /// macOS lists a traced process under both its debugger and its original parent.
 struct Traced;
 
 impl Processes for Traced {
-    fn children(&mut self, pid: i32) -> Vec<i32> {
-        match pid {
+    fn now(&self) -> u64 {
+        BIG.start
+    }
+
+    fn children(&mut self, pid: i32) -> io::Result<Vec<i32>> {
+        Ok(match pid {
             SHELL => vec![101, 102],
             101 => vec![102],
             _ => Vec::new(),
-        }
+        })
     }
 
     fn usage(&mut self, _: i32) -> io::Result<Usage> {
@@ -517,6 +631,95 @@ fn a_process_listed_under_two_parents_counts_once() {
         panic!("no reading");
     };
     assert_eq!(total.memory, 3 * BIG.memory);
+}
+
+/// A child must not look younger than the list it came from, or no session would ever be read.
+#[test]
+fn macos_reports_a_real_child_on_the_same_clock() {
+    let mut child = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let mut system = System::new();
+    let now = system.now();
+    let own = i32::try_from(std::process::id()).unwrap();
+    let pid = i32::try_from(child.id()).unwrap();
+    let children = system.children(own).unwrap();
+    // SAFETY: `__error` points to this thread's `errno`.
+    unsafe { *libc::__error() = libc::EPERM };
+    let grandchildren = system.children(pid);
+    let (parent, usage) = (system.usage(own).unwrap(), system.usage(pid).unwrap());
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(children.contains(&pid));
+    assert_eq!(grandchildren.unwrap(), Vec::<i32>::new());
+    assert!((parent.start..=now).contains(&usage.start));
+}
+
+fn connection() -> (UnixStream, UnixStream) {
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    ours.set_read_timeout(Some(POLL)).unwrap();
+    (ours, theirs)
+}
+
+#[hegel::test(settings(300))]
+fn a_reply_split_anywhere_is_read_whole(tc: TestCase) {
+    let text = tc
+        .draw(gs::text())
+        .repeat(tc.draw(gs::integers::<usize>().max_value(3000)));
+    let line = format!("{}\n", json!({ "result": text })).into_bytes();
+    let cut = gs::integers::<usize>().max_value(line.len());
+    let mut cuts = tc.draw(gs::vecs(cut).max_size(10));
+    cuts.extend([0, line.len()]);
+    cuts.sort_unstable();
+    let (mut ours, mut theirs) = connection();
+    let sent = line.clone();
+    let sender = thread::spawn(move || {
+        for ends in cuts.windows(2) {
+            theirs.write_all(&sent[ends[0]..ends[1]]).unwrap();
+        }
+    });
+    let reply = read_reply(&mut ours, TIMEOUT).unwrap();
+    sender.join().unwrap();
+    assert_eq!(reply, line);
+}
+
+#[test]
+fn a_reply_that_trickles_in_times_out() {
+    let (mut ours, mut theirs) = connection();
+    thread::spawn(move || {
+        for _ in 0..500 {
+            if theirs.write_all(b"x").is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+    });
+    let started = Instant::now();
+    let error = read_reply(&mut ours, Duration::from_millis(200)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn a_reply_that_ends_too_late_times_out() {
+    let (mut ours, mut theirs) = connection();
+    theirs.write_all(b"{}").unwrap();
+    let sender = thread::spawn(move || {
+        thread::sleep(Duration::from_secs(1));
+        let _ = theirs.write_all(b"\n");
+    });
+    let error = read_reply(&mut ours, Duration::from_millis(200)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    sender.join().unwrap();
+}
+
+#[test]
+fn an_oversized_reply_is_refused() {
+    let (mut ours, mut theirs) = connection();
+    thread::spawn(move || theirs.write_all(&vec![b'x'; 2 * MAX_REPLY]));
+    let error = read_reply(&mut ours, Duration::from_secs(30)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::FileTooLarge);
 }
 
 #[test]
