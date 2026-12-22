@@ -84,6 +84,7 @@ in
     ./herdr.nix
     ./moshi.nix
     ./agents.nix
+    ./forget-settings.nix
   ];
 
   home = {

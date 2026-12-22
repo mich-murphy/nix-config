@@ -209,6 +209,33 @@ transition('codex-settings-ownership', ({ tc, to }) => {
   assert.equal(statSync(file).mode, before.mode);
 });
 
+transition('settings-removal', ({ tc, from, to, custom }) => {
+  const [pi, claude] = settings.map(file => `${home}/${file}`);
+  const edited = tc.draw(g.booleans());
+  const app = JSON.parse(read(pi));
+  app.compaction.modelOverrides[custom] = { reserveTokens: 2 };
+  if (edited) app.compaction.modelOverrides[from].reserveTokens = 3;
+  app.packages.push(`npm:${custom}`);
+  writeFileSync(pi, JSON.stringify(app));
+  const other = JSON.parse(read(claude));
+  other.env[custom] = 'app';
+  writeFileSync(claude, JSON.stringify(other));
+  const check = (now, before) => {
+    checkActive(now);
+    const { compaction, packages } = JSON.parse(read(pi));
+    assert.deepEqual(compaction.modelOverrides, {
+      [now]: { reserveTokens: 1 }, [custom]: { reserveTokens: 2 },
+      ...(edited && now === to ? { [before]: { reserveTokens: 3 } } : {}),
+    });
+    assert.deepEqual([...packages].sort(), [`npm:${custom}`, `npm:${now}`].sort());
+    assert.deepEqual(JSON.parse(read(claude)).env, { [now]: 'nix', [custom]: 'app' });
+  };
+  activate(to);
+  check(to, from);
+  activate(from);
+  check(from, to);
+});
+
 transition('activation-idempotence', ({ tc, from, custom }) => {
   const path = `${home}/${settings[0]}`;
   const app = tc.draw(g.text());
@@ -216,7 +243,8 @@ transition('activation-idempotence', ({ tc, from, custom }) => {
   activate(from);
   const snapshot = () => settings.map(file => existsSync(`${home}/${file}`) ? read(`${home}/${file}`) : null);
   const once = snapshot();
-  assert.deepEqual(JSON.parse(once[0]), { app, quietStartup: true, theme: from });
+  assert.deepEqual(JSON.parse(once[0]), { app, quietStartup: true, theme: from,
+    compaction: { modelOverrides: { [from]: { reserveTokens: 1 } } }, packages: [`npm:${from}`] });
   activate(from);
   checkActive(from);
   checkSkills(from, custom);
