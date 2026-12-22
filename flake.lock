@@ -55,7 +55,7 @@
         "flake-utils": "flake-utils",
         "hegel": "hegel",
         "nixpkgs": "nixpkgs_5",
-        "rust-overlay": "rust-overlay",
+        "rust-overlay": "rust-overlay_2",
         "zig": "zig"
       },
       "locked": {
@@ -573,6 +573,27 @@
         "type": "github"
       }
     },
+    "pi-extensions": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1797977696,
+        "narHash": "sha256-nfotwf5WQhnbMxpi7EXj/yIqJdnRWY/YWKNXEzK0Tlw=",
+        "owner": "mich-murphy",
+        "repo": "pi-extensions",
+        "rev": "8371593cd78db66ec9fa0f34949c7e00289540e9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mich-murphy",
+        "repo": "pi-extensions",
+        "type": "github"
+      }
+    },
     "pstack": {
       "flake": false,
       "locked": {
@@ -597,11 +618,34 @@
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nixpkgs": "nixpkgs_4",
+        "pi-extensions": "pi-extensions",
         "skills": "skills",
         "tokyonight": "tokyonight"
       }
     },
     "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "pi-extensions",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797752985,
+        "narHash": "sha256-7OztTGEjvu6ZBxzPvShvTuGO+hN85R8HHRMrDNWEkFQ=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "61811966f23788444354669db4eaaa843e5a45fb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "61811966f23788444354669db4eaaa843e5a45fb",
+        "type": "github"
+      }
+    },
+    "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
           "skills",

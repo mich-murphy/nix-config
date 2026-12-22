@@ -13,6 +13,8 @@
     llm-agents.url = "github:numtide/llm-agents.nix";
     skills.url = "github:mich-murphy/skills";
     skills.inputs.nixpkgs.follows = "nixpkgs";
+    pi-extensions.url = "github:mich-murphy/pi-extensions";
+    pi-extensions.inputs.nixpkgs.follows = "nixpkgs";
     tokyonight.url = "github:folke/tokyonight.nvim";
     tokyonight.flake = false;
   };
