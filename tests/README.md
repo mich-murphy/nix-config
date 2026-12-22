@@ -38,7 +38,7 @@ Hegel uses the deterministic CI profile without a local example database. The de
 
 ## Module policies
 
-[modules.test.js](modules.test.js) evaluates the actual Nix module functions with generated configuration. The checks cover activation references, systemd unit families and dependency spellings, launchd executable selection, live versus snapshot sources, Claude skill directory links and the log paths contributed to Mole’s whitelist. They do not start units or run the cleaner.
+[modules.test.js](modules.test.js) evaluates the actual Nix module functions with generated configuration. The checks cover activation references, systemd unit families and dependency spellings, launchd executable selection, live versus snapshot sources and the log paths contributed to Mole’s whitelist. They do not start units or run the cleaner.
 
 ## CI scripts
 

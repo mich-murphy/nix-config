@@ -40,11 +40,18 @@ let
       agents = import ../modules/home/agents.nix {
         inherit lib pkgs;
         config.programs.pi-coding-agent.configDir = ".pi/agent";
-        inputs.skills = {
-          lib.names = names;
-          packages.${system}.default = bundle;
-        };
+        inputs = { };
       };
+      skills =
+        import "${inputs.skills}/home-module.nix"
+          {
+            lib.names = names;
+            packages.${system}.default = bundle;
+          }
+          {
+            inherit lib pkgs;
+            config.programs.pi-coding-agent.configDir = ".pi/agent";
+          };
       config = inputs.home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
         extraSpecialArgs.pkgs = pkgs // {
@@ -62,7 +69,7 @@ let
             home.username = "hm-test";
             home.homeDirectory = home;
             home.stateVersion = "26.05";
-            home.file = lib.filterAttrs (name: _: lib.hasPrefix ".claude/skills" name) agents.home.file // {
+            home.file = lib.filterAttrs (name: _: lib.hasPrefix ".claude/skills" name) skills.home.file // {
               ".codex/AGENTS.md".text = "test";
             };
             xdg.stateFile."nix-config/revision".text = "${revision}\n";

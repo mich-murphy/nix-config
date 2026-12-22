@@ -8,7 +8,6 @@
 let
   agentPkgs = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   agentFile = config.lib.nixConfig.file "config/agents/AGENTS.md";
-  skillPkgs = inputs.skills.packages.${pkgs.stdenv.hostPlatform.system};
   piDir = config.programs.pi-coding-agent.configDir;
   piAgents = ../../config/agents/pi-agents;
   piThemeName = "tokyonight-night";
@@ -27,32 +26,26 @@ let
   };
 in
 {
+  imports = [ inputs.skills.homeModules.default ];
+
   home.file = {
-    ".agents/skills".source = skillPkgs.default;
     ".claude/CLAUDE.md".source = agentFile;
     ".codex/AGENTS.md".source = agentFile;
     ".config/amp/AGENTS.md".source = agentFile;
     ".gemini/AGENTS.md".source = agentFile;
     ".pi/agent/AGENTS.md".source = agentFile;
-    "${piDir}/agents/comment-sicko.md".source = "${skillPkgs.agents}/comment-sicko.md";
-    "${piDir}/prompts/property-test-audit.md".source =
-      "${inputs.skills}/prompts/property-test-audit.md";
     "${piDir}/themes/${piThemeName}.json".source =
       (pkgs.formats.json { }).generate "${piThemeName}.json"
         piTheme;
   }
   // lib.genAttrs' (builtins.attrNames (builtins.readDir piAgents)) (
     file: lib.nameValuePair "${piDir}/agents/${file}" { source = "${piAgents}/${file}"; }
-  )
-  // lib.genAttrs' inputs.skills.lib.names (
-    name: lib.nameValuePair ".claude/skills/${name}" { source = "${skillPkgs.default}/${name}"; }
   );
 
   programs.claude-code = {
     enable = true;
     package = agentPkgs.claude-code;
     mutableSettings = true;
-    agents.comment-sicko = "${skillPkgs.agents}/comment-sicko.md";
     settings = {
       autoCompactEnabled = true;
       autoContinueAtUsageLimit = false;
@@ -177,7 +170,6 @@ in
 
   home.packages = [
     agentPkgs.amp
-    skillPkgs.bombadil
     pkgs.snouty
   ];
 

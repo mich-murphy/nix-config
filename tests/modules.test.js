@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { generators as g } from '@hegeldev/hegel';
-import { identifier, property, system } from './property.js';
+import { identifier, property } from './property.js';
 
 const nixpkgs = execFileSync('nix', ['eval', '--offline', '--impure', '--raw', '--expr',
   '(builtins.getFlake (toString ../.)).inputs.nixpkgs.outPath'], { encoding: 'utf8' });
@@ -115,14 +115,6 @@ property('live-file-source', tc => {
     : `not-in-source/${tc.draw(identifier)}`;
   const expected = checkout === null ? resolve('..', path) : { target: `${checkout}/${path}` };
   assert.deepEqual(evaluate('live', { checkout, path }), { success: existing, value: existing && expected });
-});
-
-property('skill-directory-links', tc => {
-  const platform = tc.draw(system);
-  const names = tc.draw(g.arrays(identifier));
-  const bundle = `/nix/store/${tc.draw(identifier)}-${platform}-skills`;
-  const links = evaluate('skills', { system: platform, names, bundle });
-  assert.deepEqual(links, Object.fromEntries(names.map(name => [`.claude/skills/${name}`, { source: `${bundle}/${name}` }])));
 });
 
 property('agent-log-set', tc => {
