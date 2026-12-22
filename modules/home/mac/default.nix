@@ -9,5 +9,6 @@
     ./packages.nix
     ./mole.nix
     ./namespace.nix
+    ./herdr-load.nix
   ];
 }

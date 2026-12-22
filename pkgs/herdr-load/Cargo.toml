@@ -1,0 +1,23 @@
+[package]
+name = "herdr-load"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Shows each agent session's CPU and RAM in Herdr's sidebar"
+
+[dependencies]
+libc = "0.2.191"
+serde_json = "1.0.154"
+
+[dev-dependencies]
+hegel = { package = "hegeltest", version = "=0.54.8", features = ["serde_json", "static-engine"] }
+
+[profile.release]
+lto = true
+panic = "abort"
+strip = true
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+undocumented_unsafe_blocks = "warn"
