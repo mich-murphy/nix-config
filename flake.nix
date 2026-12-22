@@ -92,186 +92,6 @@
         })
       ];
 
-      githubAccountCheck =
-        pkgs: host: home:
-        let
-          key = name: "${home.home.homeDirectory}/.ssh/${name}.pub";
-        in
-        pkgs.runCommand "${host}-github-accounts" { nativeBuildInputs = [ pkgs.openssh ]; } ''
-          export HOME=$TMPDIR
-          expect() {
-            want=$1
-            shift
-            got=$(ssh -F ${home.home-files}/.ssh/config -T -G "$@" \
-              | grep -E '^(controlmaster|identitiesonly|identityfile) ' | sort | paste -sd ' ' -)
-            if [ "$got" != "$want" ]; then
-              echo "ssh -G $*: got '$got', want '$want'"
-              exit 1
-            fi
-          }
-          personal="controlmaster false identitiesonly yes identityfile ${key "github"} identityfile none"
-          work="controlmaster false identitiesonly yes identityfile ${key "github_bc"} identityfile none"
-          expect "$personal" github.com
-          expect "$personal" ssh.github.com
-          expect "$work" -P github-bc github.com
-          expect "$work" -P github-bc ssh.github.com
-          expect "controlmaster false identitiesonly yes identityfile none" example.org
-          touch "$out"
-        '';
-      nixCacheConfigCheck =
-        pkgs:
-        let
-          darwinCache = self.darwinConfigurations.mut1ny.config.determinateNix.customSettings;
-          wantSubstituters = lib.concatStringsSep " " darwinCache.substituters;
-          wantKeys = lib.concatStringsSep " " darwinCache.extra-trusted-public-keys;
-        in
-        pkgs.runCommand "nix-cache-config"
-          {
-            nativeBuildInputs = [
-              pkgs.jq
-              pkgs.yq-go
-            ];
-          }
-          ''
-            errors=$(
-              yq -o=json . ${./.github/workflows/check.yml} | jq -r \
-                --arg wantSub ${lib.escapeShellArg wantSubstituters} \
-                --arg wantKeys ${lib.escapeShellArg wantKeys} '
-                [
-                  .jobs | to_entries[] | .key as $job
-                  | .value.steps[] | select(.with["extra-conf"]?)
-                  | (
-                      .with["extra-conf"]
-                      | split("\n")
-                      | map(select(length > 0))
-                      | map(capture("^(?<key>[^=]+?)\\s*=\\s*(?<value>.*)$"))
-                      | from_entries
-                    ) as $kv
-                  | {
-                      job: $job,
-                      substituters: ($kv.substituters // ""),
-                      keys: ($kv["extra-trusted-public-keys"] // "")
-                    }
-                ] as $entries
-                | if ($entries | length) == 0 then
-                    "no Determinate Nix extra-conf blocks found in .github/workflows/check.yml"
-                  else
-                    $entries[]
-                    | (
-                        if .substituters != $wantSub then
-                          ".github/workflows/check.yml job \(.job) substituters drift from modules/darwin/nix.nix\n  workflow: \(.substituters)\n  darwin:   \($wantSub)"
-                        else empty end
-                      ),
-                      (
-                        if .keys != $wantKeys then
-                          ".github/workflows/check.yml job \(.job) extra-trusted-public-keys drift from modules/darwin/nix.nix\n  workflow: \(.keys)\n  darwin:   \($wantKeys)"
-                        else empty end
-                      )
-                  end
-              '
-            )
-            if [ -n "$errors" ]; then
-              printf '%s\n' "$errors"
-              echo "Keep substituters and extra-trusted-public-keys identical in modules/darwin/nix.nix and .github/workflows/check.yml."
-              exit 1
-            fi
-            touch "$out"
-          '';
-      noWorkingNotesCheck =
-        pkgs:
-        pkgs.runCommand "no-working-notes" { } ''
-          pattern='(^|/)(faults|scratchbook|scratch|\.scratch|notes|agent-notes|findings|writeups|handoff)/|^(GARDEN_REPORT|NOTES|SCRATCH[^/]*|HANDOFF[^/]*|[^/]+-notes)\.md$'
-          bad=$(
-            cd ${self}
-            find . -mindepth 1 ! -type d | sed 's|^\./||' | sort | grep -iE "$pattern" || true
-          )
-          if [ -n "$bad" ]; then
-            printf '%s\n' "$bad"
-            echo "Keep working notes out of the repo; put them in the PR description or an issue instead."
-            exit 1
-          fi
-          touch "$out"
-        '';
-      skillsPathsCheck =
-        pkgs: home:
-        let
-          skillPkgs = inputs.skills.packages.${pkgs.stdenv.hostPlatform.system};
-          skillsRev = inputs.skills.rev or inputs.skills.dirtyRev or "unknown";
-          skillRoots = map (root: builtins.unsafeDiscardStringContext "${root}") [
-            inputs.skills
-            skillPkgs.default
-            skillPkgs.agents
-          ];
-          fromSkills =
-            path:
-            let
-              plain = builtins.unsafeDiscardStringContext path;
-            in
-            lib.any (root: plain == root || lib.hasPrefix "${root}/" plain) skillRoots;
-          homeFileRefs = lib.concatLists (
-            lib.mapAttrsToList (
-              name: entry:
-              lib.optional (entry.enable && entry.source != null) {
-                ref = "home.file.${builtins.toJSON name}";
-                path = "${entry.source}";
-              }
-            ) home.home.file
-          );
-          claudeCode = home.programs.claude-code or { };
-          claudeEnabled = claudeCode.enable or false;
-          claudeAgentRefs = lib.optionals claudeEnabled (
-            lib.mapAttrsToList (name: value: {
-              ref = "programs.claude-code.agents.${name}";
-              path = "${value}";
-            }) (claudeCode.agents or { })
-          );
-          claudeSkills = claudeCode.skills or { };
-          claudeSkillRefs = lib.optionals claudeEnabled (
-            if builtins.isAttrs claudeSkills && !lib.isDerivation claudeSkills then
-              lib.mapAttrsToList (name: value: {
-                ref = "programs.claude-code.skills.${name}";
-                path = "${value}";
-              }) claudeSkills
-            else if claudeSkills != null then
-              [
-                {
-                  ref = "programs.claude-code.skills";
-                  path = "${claudeSkills}";
-                }
-              ]
-            else
-              [ ]
-          );
-          refs = lib.filter (entry: fromSkills entry.path) (
-            homeFileRefs ++ claudeAgentRefs ++ claudeSkillRefs
-          );
-        in
-        pkgs.runCommand "skills-paths" { } ''
-          checked=0
-          missing=0
-          check_path() {
-            ref=$1
-            path=$2
-            checked=$((checked + 1))
-            if [ ! -e "$path" ]; then
-              printf 'missing skills path: %s\n  referenced by: %s\n' "$path" "$ref"
-              missing=$((missing + 1))
-            fi
-          }
-          ${lib.concatMapStringsSep "\n" (
-            entry: "check_path ${lib.escapeShellArg entry.ref} ${lib.escapeShellArg entry.path}"
-          ) refs}
-          if [ "$checked" -eq 0 ]; then
-            echo "no skills input references found in home.file or programs.claude-code.{agents,skills}"
-            exit 1
-          fi
-          if [ "$missing" -ne 0 ]; then
-            printf 'pinned skills revision: %s\n' ${lib.escapeShellArg skillsRev}
-            echo "Fix the path in modules/home/agents.nix or update the skills pin (nix flake update skills)."
-            exit 1
-          fi
-          touch "$out"
-        '';
       hostChecks = {
         aarch64-darwin =
           lib.concatMapAttrs (
@@ -281,7 +101,10 @@
             in
             {
               "${host}-system" = darwin.config.system.build.toplevel;
-              "${host}-github-accounts" = githubAccountCheck pkgsFor.aarch64-darwin host home;
+              "${host}-github-accounts" = import ./checks/github-accounts.nix {
+                inherit host home;
+                pkgs = pkgsFor.aarch64-darwin;
+              };
             }
           ) self.darwinConfigurations
           // {
@@ -290,12 +113,19 @@
                 darwin = self.darwinConfigurations.mut1ny;
                 home = darwin.config.home-manager.users.${darwin.config.system.primaryUser};
               in
-              skillsPathsCheck pkgsFor.aarch64-darwin home;
+              import ./checks/skills-paths.nix {
+                inherit home inputs lib;
+                pkgs = pkgsFor.aarch64-darwin;
+              };
           };
 
         x86_64-linux = {
           dev-01-deploy-profile = self.deploy.nodes.dev-01.profiles.home.path;
-          skills-paths = skillsPathsCheck pkgsFor.x86_64-linux self.homeConfigurations."dev@dev-01".config;
+          skills-paths = import ./checks/skills-paths.nix {
+            inherit inputs lib;
+            home = self.homeConfigurations."dev@dev-01".config;
+            pkgs = pkgsFor.x86_64-linux;
+          };
         }
         // deployPkgs.deploy-rs.lib.deployChecks self.deploy;
       };
@@ -358,8 +188,10 @@
           moshi-hook-version = pkgsFor.${system}.moshi-hook.tests.version;
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
-          nix-cache-config = nixCacheConfigCheck pkgsFor.${system};
-          no-working-notes = noWorkingNotesCheck pkgsFor.${system};
+          nix-cache-config = import ./checks/nix-cache-config.nix {
+            inherit lib self;
+            pkgs = pkgsFor.${system};
+          };
         }
         // hostChecks.${system}
       );

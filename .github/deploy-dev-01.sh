@@ -26,7 +26,7 @@ activate() (
   fi
 
   local tip
-  tip=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+  tip=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
   if [ "$tip" != "$GITHUB_SHA" ]; then
     echo "::notice::main is now at $tip, not $GITHUB_SHA; its own run deploys it"
     exit 0

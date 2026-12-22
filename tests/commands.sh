@@ -33,6 +33,7 @@ git() {
   record git "$@"
   if [[ -n $TIP ]]; then printf '%s\trefs/heads/main\n' "$TIP"; fi
   if [[ $FAIL == git ]]; then return "$CODE"; fi
+  if [[ -z $TIP && $2 == --exit-code ]]; then return 2; fi
   return 0
 }
 
