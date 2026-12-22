@@ -15,7 +15,7 @@ node --test --test-name-pattern='^rollback-links$' activation.test.js
 CASES=1000 node --test ci.test.js
 ```
 
-Expect a nonzero exit from `settings-save-after-compare`: concurrent saves can still be lost for Claude Code and Pi. Fixed findings remain as regression tests. Existing flake checks do not run this suite.
+Expect a nonzero exit from `settings-save-after-compare`: concurrent saves can still be lost for Claude Code and Pi. Fixed findings remain as regression tests. CI runs only `ci.test.js`, in the `check` job. The flake checks run none of this suite.
 
 Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, or six for transitions that launch multiple real activations. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
 

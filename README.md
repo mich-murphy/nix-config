@@ -239,9 +239,11 @@ nix develop --command prek run --all-files
 nix flake check --no-update-lock-file
 ```
 
-On pull requests, `check` runs the hooks. Each native `build` job runs
-`nix flake check` with the committed lock. Pushes to `main` also sign,
-cache and deploy dev-01. The Mac never builds Linux. Don't use `--no-build`
+On pull requests, `check` runs the hooks and `tests/ci.test.js`. Each native
+`build` job runs `nix flake check` with the committed lock. Pushes to `main`
+also sign, cache and deploy dev-01. The deploy waits for the Linux build only,
+so dev-01 can run a commit whose Mac build fails. Pull requests from forks run
+on GitHub's runners, without Namespace's cache. The Mac never builds Linux. Don't use `--no-build`
 for Linux: Bombadil reads files it builds during evaluation.
 
 ## Update dependencies

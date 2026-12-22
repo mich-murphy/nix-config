@@ -38,44 +38,54 @@ jobs:
         run: nix flake check --no-update-lock-file --print-build-logs
       - name: Run commit hooks
         run: nix shell --inputs-from . nixpkgs#prek --command prek run --all-files
+      - name: Test the CI scripts
+        working-directory: tests
+        run: |
+          nix shell --inputs-from .. nixpkgs#nodejs --command npm ci --ignore-scripts
+          nix shell --inputs-from .. nixpkgs#nodejs --command node --test ci.test.js
 
-  build:
+  build-linux:
+    name: build (nscloud-ubuntu-24.04-amd64-16x32, x86_64-linux)
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'cache' || null }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: nscloud-macos-tahoe-arm64-6x14
-            system: aarch64-darwin
-          - runner: nscloud-ubuntu-24.04-amd64-16x32
-            system: x86_64-linux
-    runs-on: ${{ matrix.runner }}
-    steps:
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || 'nscloud-ubuntu-24.04-amd64-16x32' }}
+    env:
+      SYSTEM: x86_64-linux
+    steps: &build-steps
       - *checkout
       - *install-nix
       - name: Start Namespace's cache proxy
+        if: runner.environment == 'self-hosted'
         run: .github/nixcache.sh start
       - name: Check the flake and build native checks
         if: github.event_name == 'pull_request'
         run: nix flake check --no-update-lock-file --print-build-logs
       - name: Build checks and record paths to sign
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: .github/push-cache.sh build "${{ matrix.system }}" "$RUNNER_TEMP/paths"
+        run: .github/push-cache.sh build "$SYSTEM" "$RUNNER_TEMP/paths"
       - name: Sign and push them to the cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           NIX_CACHE_SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
         run: .github/push-cache.sh push http://127.0.0.1:18765 "$RUNNER_TEMP/paths"
       - name: Stop the cache proxy
-        if: always()
+        if: always() && runner.environment == 'self-hosted'
         run: |
           rm -rf "$RUNNER_TEMP"/nix-cache-key.*
           .github/nixcache.sh stop
 
+  build-darwin:
+    name: build (nscloud-macos-tahoe-arm64-6x14, aarch64-darwin)
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'cache' || null }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-15' || 'nscloud-macos-tahoe-arm64-6x14' }}
+    env:
+      SYSTEM: aarch64-darwin
+    steps: *build-steps
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: build-linux
     environment: dev-01
     runs-on: nscloud-ubuntu-24.04-amd64-16x32
     permissions:
