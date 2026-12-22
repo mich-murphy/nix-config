@@ -28,6 +28,7 @@ Hegel uses the deterministic CI profile without a local example database. The de
 | `skill-upgrade`, `activation-idempotence` | Change the managed skill set without losing a user directory. Reapplying a generation preserves settings and links. |
 | `rollback-links`, `rollback-profile`, `manual-rollback` | After post-link failure or manual rollback, the deploy profile, revision, current-home marker and skill links agree without a second profile. |
 | `legacy-selector-guard`, `legacy-profile-handoff`, `legacy-profile-rollback` | Refuse an existing selector, retain generation history, exercise [manual handoff](../README.md#hand-off-an-existing-dev-01-profile) and retry after the legacy wrapper recreates its selector. |
+| `settings-removal` | Delete Claude Code and Pi settings that the previous generation declared and the next one doesn't. Keep the application's own keys and any value it changed. |
 | `codex-settings-ownership` | Home Manager neither creates the TOML file nor replaces a writable one with conflicting user settings. |
 | `activation-retry`, `confirmation-timeout` | Retry after an interrupted switch. Separately withhold confirmation after a completed switch and check rollback with a zero-second deadline. |
 | `settings-save-before-compare`, `settings-save-after-compare` | Insert an atomic application save on either side of the real file comparison. For Codex, use Pi's comparison as a timing point because there is no Codex merge. Preserve application data and permissions on success or conflict. |

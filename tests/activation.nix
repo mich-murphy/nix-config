@@ -58,6 +58,7 @@ let
         };
         modules = [
           ({ lib, ... }: {
+            imports = lib.optional (revision != "legacy") ../modules/home/forget-settings.nix;
             home.username = "hm-test";
             home.homeDirectory = home;
             home.stateVersion = "26.05";
@@ -69,7 +70,10 @@ let
               enable = true;
               package = null;
               inherit (agents.programs.claude-code) mutableSettings;
-              settings.editorMode = agents.programs.claude-code.settings.editorMode;
+              settings = {
+                inherit (agents.programs.claude-code.settings) editorMode;
+                env.${revision} = "nix";
+              };
             };
             programs.codex =
               agents.programs.codex
@@ -87,6 +91,8 @@ let
               settings = {
                 inherit (agents.programs.pi-coding-agent.settings) quietStartup;
                 theme = revision;
+                compaction.modelOverrides.${revision}.reserveTokens = 1;
+                packages = [ "npm:${revision}" ];
               };
             };
             targets.darwin.copyApps.enable = false;
