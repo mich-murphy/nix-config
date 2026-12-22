@@ -18,8 +18,11 @@ const INTERVAL: Duration = Duration::from_secs(5);
 const TIMEOUT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(100);
 const MAX_REPLY: usize = 1 << 24;
-const EXPIRY_MS: u64 = 15_000;
-const QUIET_PERCENT: u64 = 5;
+/// Longer than the gap between two updates when Herdr takes the whole [`TIMEOUT`] to answer each
+/// request for ten sessions.
+const EXPIRY_MS: u64 = 30_000;
+const SHOW_PERCENT: u64 = 5;
+const HIDE_PERCENT: u64 = 3;
 const QUIET_TENTHS_OF_GB: u64 = 50;
 const GB: u128 = 1 << 30;
 
@@ -132,7 +135,7 @@ fn refresh_agent(
     let Some(percent) = percent else {
         return Ok(());
     };
-    let tokens = match label(percent, total.memory) {
+    let tokens = match label(percent, total.memory, agent.labelled) {
         Some((cpu, ram)) => json!({ "cpu": cpu, "ram": ram }),
         None if agent.labelled => json!({ "cpu": null, "ram": null }),
         None => return Ok(()),
@@ -152,10 +155,12 @@ fn percent_of_mac(used: u64, elapsed: u64, cores: u64) -> u64 {
     u64::try_from(percent).unwrap_or(u64::MAX).min(100)
 }
 
-/// Nothing for a quiet session: one that would show both under 5% and under 5.0G.
-fn label(percent: u64, memory: u64) -> Option<(String, String)> {
+/// Nothing for a quiet session: one that would show both under 5% and under 5.0G. Once `labelled`,
+/// it must drop under 3% instead, so that a session hovering around 5% doesn't flicker.
+fn label(percent: u64, memory: u64, labelled: bool) -> Option<(String, String)> {
+    let quiet_percent = if labelled { HIDE_PERCENT } else { SHOW_PERCENT };
     let tenths = u64::try_from((u128::from(memory) * 10 + GB / 2) / GB).unwrap_or(u64::MAX);
-    (percent >= QUIET_PERCENT || tenths >= QUIET_TENTHS_OF_GB).then(|| {
+    (percent >= quiet_percent || tenths >= QUIET_TENTHS_OF_GB).then(|| {
         (
             format!("{percent}%"),
             format!("{}.{}G", tenths / 10, tenths % 10),

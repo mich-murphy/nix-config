@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::process::{Processes, Reading, System, Usage, read_tree};
 use crate::{
-    GB, MAX_REPLY, POLL, Session, TIMEOUT, label, parse_agents, parse_reply, parse_shell_pid,
-    percent_of_mac, read_reply, refresh,
+    GB, INTERVAL, MAX_REPLY, POLL, Session, TIMEOUT, label, parse_agents, parse_reply,
+    parse_shell_pid, percent_of_mac, read_reply, refresh,
 };
 
 const SHELL: i32 = 100;
@@ -283,9 +283,11 @@ fn numbers_show_unless_both_are_quiet(tc: TestCase) {
     let most = tc.draw(gs::sampled_from(vec![8 * GIB, u64::MAX]));
     let memory = tc.draw(gs::integers::<u64>().max_value(most));
     let displays_five_gb = u128::from(memory) * 20 >= GB * 99;
+    let labelled = tc.draw(gs::booleans());
+    let busy = percent >= 5 || (labelled && percent >= 3);
     assert_eq!(
-        label(percent, memory).is_some(),
-        percent >= 5 || displays_five_gb
+        label(percent, memory, labelled).is_some(),
+        busy || displays_five_gb
     );
 }
 
@@ -294,7 +296,7 @@ fn shown_numbers_are_the_nearest_ones(tc: TestCase) {
     let percent = tc.draw(gs::integers::<u64>().max_value(100));
     let least = if percent < 5 { 5 * GIB } else { 0 };
     let memory = tc.draw(gs::integers::<u64>().min_value(least));
-    let (cpu, ram) = label(percent, memory).unwrap();
+    let (cpu, ram) = label(percent, memory, tc.draw(gs::booleans())).unwrap();
     assert_eq!(cpu, format!("{percent}%"));
     let (whole, tenth) = ram.strip_suffix('G').unwrap().split_once('.').unwrap();
     assert_eq!(tenth.len(), 1);
@@ -304,7 +306,8 @@ fn shown_numbers_are_the_nearest_ones(tc: TestCase) {
 
 #[test]
 fn label_matches_the_chosen_format() {
-    let shown = |percent, memory| label(percent, memory).map(|(cpu, ram)| format!("{cpu} {ram}"));
+    let shown =
+        |percent, memory| label(percent, memory, false).map(|(cpu, ram)| format!("{cpu} {ram}"));
     assert_eq!(shown(39, GIB * 82 / 10).as_deref(), Some("39% 8.2G"));
     assert_eq!(shown(0, 5 * GIB).as_deref(), Some("0% 5.0G"));
     assert_eq!(shown(5, 0).as_deref(), Some("5% 0.0G"));
@@ -353,6 +356,7 @@ fn a_cut_off_reply_is_an_error(tc: TestCase) {
 struct FakeHerdr {
     socket: PathBuf,
     reports: Arc<Mutex<Vec<Value>>>,
+    requests: Arc<AtomicUsize>,
     server: Option<JoinHandle<()>>,
 }
 
@@ -371,6 +375,8 @@ impl FakeHerdr {
         let listener = UnixListener::bind(&socket).unwrap();
         let reports = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&reports);
+        let requests = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&requests);
         let server = thread::spawn(move || {
             let mut shown = HashMap::new();
             for stream in listener.incoming() {
@@ -380,6 +386,7 @@ impl FakeHerdr {
                 let Ok(request) = serde_json::from_str::<Value>(&line) else {
                     break;
                 };
+                count.fetch_add(1, Ordering::Relaxed);
                 let params = &request["params"];
                 let pane = params["pane_id"].as_str().unwrap_or_default();
                 let result = match request["method"].as_str().unwrap() {
@@ -413,6 +420,7 @@ impl FakeHerdr {
         Self {
             socket,
             reports,
+            requests,
             server: Some(server),
         }
     }
@@ -479,7 +487,7 @@ fn a_bad_reply_for_one_session_does_not_stop_the_others(tc: TestCase) {
             "pane_id": pane,
             "source": "herdr-load",
             "tokens": { "cpu": "0%", "ram": "6.0G" },
-            "ttl_ms": 15_000,
+            "ttl_ms": 30_000,
         })
     });
     assert_eq!(herdr.take_reports(), expected);
@@ -555,6 +563,7 @@ impl Processes for Flaky {
     fn usage(&mut self, _: i32) -> io::Result<Usage> {
         Ok(Usage {
             cpu: self.cpu,
+            memory: GIB,
             ..BIG
         })
     }
@@ -573,6 +582,58 @@ fn a_failed_reading_is_skipped_and_the_next_covers_the_gap() {
         shown.collect::<Vec<_>>()
     });
     assert_eq!(seen, [vec![], vec![], vec![json!("50%")]]);
+}
+
+/// Works out the longest gap from the number of requests, because waiting for real would take half
+/// a minute.
+#[test]
+fn labels_outlast_slow_replies_for_ten_sessions() {
+    let herdr = FakeHerdr::start(&["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    let mut sessions = HashMap::new();
+    let longest_gap = [(); 3].map(|()| {
+        let before = herdr.requests.load(Ordering::Relaxed);
+        refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions).unwrap();
+        let requests = herdr.requests.load(Ordering::Relaxed) - before;
+        INTERVAL + (TIMEOUT + POLL) * u32::try_from(requests).unwrap()
+    });
+    let longest_gap = longest_gap.into_iter().max().unwrap();
+    let reports = herdr.take_reports();
+    assert_eq!(reports.len(), 20);
+    for report in reports {
+        let expiry = Duration::from_millis(report["ttl_ms"].as_u64().unwrap());
+        assert!(expiry > longest_gap, "{expiry:?} <= {longest_gap:?}");
+    }
+}
+
+#[test]
+fn numbers_appear_at_five_percent_and_stay_until_under_three() {
+    let herdr = FakeHerdr::start(&["pane"]);
+    let mut sessions = HashMap::new();
+    let (mut now, mut cpu) = (0, 0);
+    let seen = [0, 4, 5, 4, 3, 2, 4, 5].map(|percent| {
+        now += 100;
+        cpu += percent;
+        let failing = false;
+        let mut system = Flaky { now, cpu, failing };
+        refresh(&herdr.socket, 1, &mut system, &mut sessions).unwrap();
+        let reports = herdr.take_reports();
+        let shown = reports.iter().map(|report| report["tokens"]["cpu"].clone());
+        shown.collect::<Vec<_>>()
+    });
+    let [five, four, three] = ["5%", "4%", "3%"].map(|cpu| vec![json!(cpu)]);
+    let removed = vec![Value::Null];
+    let blank = Vec::new;
+    let expected = [
+        blank(),
+        blank(),
+        five.clone(),
+        four,
+        three,
+        removed,
+        blank(),
+        five,
+    ];
+    assert_eq!(seen, expected);
 }
 
 /// The shell's child exits just after it is listed, and a stranger takes its PID.
