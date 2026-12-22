@@ -327,6 +327,7 @@ Run `/reload` in sessions open during a switch.
 | Moshi | `~/Library/Logs/moshi-hook.log` |
 | llama-server | `~/Library/Logs/llama-server.log` |
 | nixcache | `~/Library/Logs/nixcache.log` |
+| herdr-load | `~/Library/Logs/herdr-load.log` |
 
 `mo clean` deletes everything in `~/Library/Logs`, including a log that a
 running agent still has open. `modules/home/mac/mole.nix` adds each launchd
