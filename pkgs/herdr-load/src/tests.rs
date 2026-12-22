@@ -283,9 +283,11 @@ fn numbers_show_unless_both_are_quiet(tc: TestCase) {
     let most = tc.draw(gs::sampled_from(vec![8 * GIB, u64::MAX]));
     let memory = tc.draw(gs::integers::<u64>().max_value(most));
     let displays_five_gb = u128::from(memory) * 20 >= GB * 99;
+    let labelled = tc.draw(gs::booleans());
+    let busy = percent >= 5 || (labelled && percent >= 3);
     assert_eq!(
-        label(percent, memory).is_some(),
-        percent >= 5 || displays_five_gb
+        label(percent, memory, labelled).is_some(),
+        busy || displays_five_gb
     );
 }
 
@@ -294,7 +296,7 @@ fn shown_numbers_are_the_nearest_ones(tc: TestCase) {
     let percent = tc.draw(gs::integers::<u64>().max_value(100));
     let least = if percent < 5 { 5 * GIB } else { 0 };
     let memory = tc.draw(gs::integers::<u64>().min_value(least));
-    let (cpu, ram) = label(percent, memory).unwrap();
+    let (cpu, ram) = label(percent, memory, tc.draw(gs::booleans())).unwrap();
     assert_eq!(cpu, format!("{percent}%"));
     let (whole, tenth) = ram.strip_suffix('G').unwrap().split_once('.').unwrap();
     assert_eq!(tenth.len(), 1);
@@ -304,7 +306,8 @@ fn shown_numbers_are_the_nearest_ones(tc: TestCase) {
 
 #[test]
 fn label_matches_the_chosen_format() {
-    let shown = |percent, memory| label(percent, memory).map(|(cpu, ram)| format!("{cpu} {ram}"));
+    let shown =
+        |percent, memory| label(percent, memory, false).map(|(cpu, ram)| format!("{cpu} {ram}"));
     assert_eq!(shown(39, GIB * 82 / 10).as_deref(), Some("39% 8.2G"));
     assert_eq!(shown(0, 5 * GIB).as_deref(), Some("0% 5.0G"));
     assert_eq!(shown(5, 0).as_deref(), Some("5% 0.0G"));
@@ -555,6 +558,7 @@ impl Processes for Flaky {
     fn usage(&mut self, _: i32) -> io::Result<Usage> {
         Ok(Usage {
             cpu: self.cpu,
+            memory: GIB,
             ..BIG
         })
     }
@@ -573,6 +577,37 @@ fn a_failed_reading_is_skipped_and_the_next_covers_the_gap() {
         shown.collect::<Vec<_>>()
     });
     assert_eq!(seen, [vec![], vec![], vec![json!("50%")]]);
+}
+
+#[test]
+fn numbers_appear_at_five_percent_and_stay_until_under_three() {
+    let herdr = FakeHerdr::start(&["pane"]);
+    let mut sessions = HashMap::new();
+    let (mut now, mut cpu) = (0, 0);
+    let seen = [0, 4, 5, 4, 3, 2, 4, 5].map(|percent| {
+        now += 100;
+        cpu += percent;
+        let failing = false;
+        let mut system = Flaky { now, cpu, failing };
+        refresh(&herdr.socket, 1, &mut system, &mut sessions).unwrap();
+        let reports = herdr.take_reports();
+        let shown = reports.iter().map(|report| report["tokens"]["cpu"].clone());
+        shown.collect::<Vec<_>>()
+    });
+    let [five, four, three] = ["5%", "4%", "3%"].map(|cpu| vec![json!(cpu)]);
+    let removed = vec![Value::Null];
+    let blank = Vec::new;
+    let expected = [
+        blank(),
+        blank(),
+        five.clone(),
+        four,
+        three,
+        removed,
+        blank(),
+        five,
+    ];
+    assert_eq!(seen, expected);
 }
 
 /// The shell's child exits just after it is listed, and a stranger takes its PID.
