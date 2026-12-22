@@ -62,6 +62,8 @@ then move the date on a month. Check the pins outside `flake.lock` too:
       update together. Check the Rust runtime version and Cargo hashes.
 - [ ] [JankyBorders](https://github.com/FelixKratz/JankyBorders/releases):
       [refresh the patches](README.md#update-patched-packages) if needed.
+- [ ] [skhd.zig](https://github.com/jackielii/skhd.zig/releases): update the
+      version and hash in `pkgs/skhd-zig`.
 - [ ] [herdr-splits.nvim](https://github.com/lmilojevicc/herdr-splits.nvim/tags):
       update the install command and reinstall on both hosts.
 
