@@ -13,7 +13,8 @@ environment: inside the Mac configuration, and standalone on dev-01.
 ## Repository layout
 
 ```text
-flake.nix          inputs, mkDarwin, mkHome, deploy node, checks
+flake.nix          inputs, mkDarwin, mkHome, deploy node, outputs
+checks/            flake checks that test the evaluated configuration
 hosts/<host>/      default.nix (nix-darwin, Macs only) and home.nix (host-only Home Manager)
 modules/darwin/    nix-darwin modules for the Macs
 modules/home/      Home Manager modules for every host

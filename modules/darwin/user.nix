@@ -10,7 +10,10 @@ in
     home = "/Users/${user}";
     shell = pkgs.fish;
   };
-  programs.fish.enable = true;
+  programs.fish = {
+    enable = true;
+    useBabelfish = true;
+  };
   environment.shells = [ pkgs.fish ];
 
   home-manager = {

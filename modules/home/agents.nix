@@ -72,7 +72,6 @@ in
         DISABLE_ERROR_REPORTING = "1";
         DISABLE_TELEMETRY = "1";
       };
-      feedbackDrafts = "off";
       permissions = {
         defaultMode = "auto";
         allow = [
@@ -132,7 +131,6 @@ in
         ];
       };
       promptSuggestionEnabled = false;
-      skipAutoPermissionPrompt = true;
       skipDangerousModePermissionPrompt = true;
       skipWorkflowUsageWarning = true;
       spinnerVerbs = {
@@ -206,16 +204,15 @@ in
             reserveTokens = 616000;
           });
       collapseChangelog = true;
-      enableInstallTelemetry = false;
       extensions = [ ];
       markdown.mermaid = "final";
+      notices.cacheMisses = true;
       packages = [
         "git:github.com/mich-murphy/pi-extensions@main"
         "npm:@gotgenes/pi-subagents"
       ];
       quietStartup = true;
       retry.maxRetries = 6;
-      showCacheMissNotices = true;
       theme = piThemeName;
       treeFilterMode = "no-tools";
     };

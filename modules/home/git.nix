@@ -21,9 +21,6 @@ in
   programs = {
     git = {
       enable = true;
-      signing = {
-        format = null;
-      };
       settings = {
         core.pager = "hunk pager";
         init.defaultBranch = "main";

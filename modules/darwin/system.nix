@@ -206,10 +206,6 @@ in
       CustomUserPreferences = {
         "com.apple.AdLib".allowApplePersonalizedAdvertising = false;
         "com.apple.assistant.support"."Assistant Enabled" = false;
-        "com.apple.desktopservices" = {
-          DSDontWriteNetworkStores = true;
-          DSDontWriteUSBStores = true;
-        };
         "com.apple.finder" = {
           ShowRecentTags = false;
           WarnOnEmptyTrash = false;
@@ -234,6 +230,10 @@ in
         AutomaticallyInstallAppUpdates = true;
       };
       SoftwareUpdate.AutomaticallyInstallMacOSUpdates = true;
+      desktopservices = {
+        DSDontWriteNetworkStores = true;
+        DSDontWriteUSBStores = true;
+      };
       dock = {
         autohide = true;
         autohide-delay = 0.1;

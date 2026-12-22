@@ -1,4 +1,7 @@
 { pkgs, ... }:
+let
+  moshServer = "${pkgs.mosh}/bin/mosh-server";
+in
 {
   environment.variables.HOMEBREW_NO_ENV_HINTS = "1";
 
@@ -11,8 +14,16 @@
   ];
 
   system.activationScripts.postActivation.text = ''
-    /usr/libexec/ApplicationFirewall/socketfilterfw --add ${pkgs.mosh}/bin/mosh-server
-    /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp ${pkgs.mosh}/bin/mosh-server
+    firewall=/usr/libexec/ApplicationFirewall/socketfilterfw
+    "$firewall" --add ${moshServer}
+    "$firewall" --unblockapp ${moshServer}
+    "$firewall" --listapps \
+      | /usr/bin/sed -nE 's|^[0-9]+ : (/nix/store/[^/]+-mosh-[^/]+/bin/mosh-server) *$|\1|p' \
+      | while read -r allowed; do
+          if [ "$allowed" != ${moshServer} ]; then
+            "$firewall" --remove "$allowed"
+          fi
+        done
 
     xcode=/Applications/Xcode.app/Contents/Developer
     if [ -d "$xcode" ]; then

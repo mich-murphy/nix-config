@@ -11,7 +11,7 @@ import { identifier, property, system } from './property.js';
 const deploy = 'deploy-dev-01';
 const attr = '.#deploy.nodes.dev-01.profiles.home.path';
 const cache = 'http://cache.invalid';
-const ref = ['git', 'ls-remote', 'https://github.com/example/config', 'refs/heads/main'];
+const ref = ['git', 'ls-remote', '--exit-code', 'https://github.com/example/config', 'refs/heads/main'];
 const sha = g.text({ alphabet: '0123456789abcdef', minSize: 40, maxSize: 40 });
 const storePath = identifier.map(name => `/nix/store/${'0'.repeat(32)}-${name}`);
 const error = g.integers({ minValue: 1, maxValue: 255 });
@@ -131,7 +131,7 @@ property('tip-gate', tc => runner(tc, ({ revision, profile, link, run }) => {
   const { calls, code } = run(deploy, ['activate'], { TIP: tip, FAIL: failed ? 'git' : '', CODE: tc.draw(error) });
   assert.deepEqual(calls[1], ref);
   assert.deepEqual(calls.slice(2).map(([cmd]) => cmd), !failed && tip === revision ? ['shell'] : []);
-  assert.equal(code === 0, !failed);
+  assert.equal(code === 0, !failed && tip !== '');
 }));
 
 property('stale-skip', tc => runner(tc, ({ revision, profile, link, run }) => {
