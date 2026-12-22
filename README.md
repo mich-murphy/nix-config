@@ -259,9 +259,9 @@ and [llm-agents](https://github.com/numtide/llm-agents.nix#binary-cache)
 on their own locked Nixpkgs revisions. Changing them changes the store paths
 their caches serve. The skills flake owns Bombadil's toolchain pins.
 
-Nix pins the Pi CLI and lists the extension sources in `modules/home/agents.nix`.
-Run `pi update --extensions` on each host to update `pi-extensions` from
-`main` and `@gotgenes/pi-subagents` from npm. No Nix switch is needed.
+Nix pins the Pi CLI and `pi-extensions`, which includes `@gotgenes/pi-subagents`.
+Update the extensions with `nix flake update pi-extensions`, then switch. The
+build stops if the locked Pi isn't the version `pi-extensions` was tested with.
 Homebrew, App Store apps, marketplace plugins and the live Neovim checkout
 aren't locked by Nix.
 

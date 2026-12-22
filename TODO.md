@@ -28,8 +28,7 @@ Open work only. Last reviewed on 2026-12-07.
       `gh api /users/<name>/ssh_signing_keys`.
 - [ ] Check Mason in Neovim with `:Mason` and `:checkhealth mason`.
 - [ ] Check that Pi's Claude SDK provider and Moshi's hooks work with the
-      Nix-built agent CLIs, that `pi update --extensions` installs with Nix's
-      npm, and that Codex shows no update banner.
+      Nix-built agent CLIs, and that Codex shows no update banner.
 - [ ] Test whether skhd and yabai keep their macOS permissions across an
       upgrade.
 - [ ] When a macOS update fixes the Ctrl+number desktop shortcuts, remove the

@@ -26,7 +26,10 @@ let
   };
 in
 {
-  imports = [ inputs.skills.homeModules.default ];
+  imports = [
+    inputs.pi-extensions.homeModules.default
+    inputs.skills.homeModules.default
+  ];
 
   home.file = {
     ".claude/CLAUDE.md".source = agentFile;
@@ -184,27 +187,13 @@ in
       '';
     };
     extraPackages = [ pkgs.nodejs ];
+    claudeReserveTokens = 616000;
     mutableSettings = true;
     settings = {
-      compaction.modelOverrides =
-        lib.genAttrs
-          (map (id: "claude/${id}") [
-            "claude-sonnet-5-6"
-            "claude-opus-5-6"
-            "claude-fable-5-2"
-            "claude-haiku-5-5"
-          ])
-          (_: {
-            reserveTokens = 616000;
-          });
       collapseChangelog = true;
       extensions = [ ];
       markdown.mermaid = "final";
       notices.cacheMisses = true;
-      packages = [
-        "git:github.com/mich-murphy/pi-extensions@main"
-        "npm:@gotgenes/pi-subagents"
-      ];
       quietStartup = true;
       retry.maxRetries = 6;
       theme = piThemeName;
