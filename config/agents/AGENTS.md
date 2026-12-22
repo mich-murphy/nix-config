@@ -12,6 +12,6 @@
 - Done means a clean working tree and one PR unless the changes can be reviewed separately.
 - Never remove a worktree, or a branch that one has checked out. The user does that. Say which ones are finished.
 - If a command is missing or the wrong version, run it with `nix shell nixpkgs#<package> -c <command>`. Don't install it or search `/nix/store` for it.
-- In `codemode`, use `store()` only for IDs and short summaries: it holds 256 KiB per value and 1 MiB in total. Write larger data to a file in the scratch directory and load it with `tools.bash` and `cat`, because `tools.read` truncates.
+- In `codemode`, use `store()` only for IDs and short summaries: it holds 256 KiB per value and 1 MiB in total. Write larger data to a file in the scratch directory and load it with `tools.bash` and `cat`, because `tools.read` truncates. `tools.bash` drops the middle of any output over 1 MiB, so filter larger files with `jq` or `rg` first.
 - In `codemode`, print `error.message` for a failed call. An `Error` printed as JSON is `{}`.
 - When a step needs a human action (an approval, a plan or a deployment gate), post its full URL.
