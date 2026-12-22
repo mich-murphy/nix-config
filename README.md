@@ -381,7 +381,7 @@ assertion. To refresh the patches:
 
    ```sh
    patches=~/dev/nix-config/overlays/patches/jankyborders
-   for p in screen-corner-radii mission-control attached-sheets; do
+   for p in screen-corner-radii mission-control attached-sheets border-strips; do
      git am -3 "$patches/$p.patch"
    done
    ```
@@ -391,7 +391,7 @@ assertion. To refresh the patches:
 3. Run the build step from the table, then export each commit.
 
    ```sh
-   git format-patch -1 HEAD~2 --stdout --no-signature > "$patches/screen-corner-radii.patch"
+   git format-patch -1 HEAD~3 --stdout --no-signature > "$patches/screen-corner-radii.patch"
    ```
 
 4. Update the version in the assertion. For plannotator-tui, also update
