@@ -81,7 +81,9 @@ in
           "Edit"
           "Write"
           "Bash(nix fmt)"
-          "Bash(nix flake*)"
+          "Bash(nix flake check*)"
+          "Bash(nix flake metadata*)"
+          "Bash(nix flake show*)"
           "Bash(nix eval*)"
           "Bash(nix search*)"
           "Bash(nix repl*)"
@@ -131,7 +133,7 @@ in
         ];
       };
       promptSuggestionEnabled = false;
-      skipDangerousModePermissionPrompt = true;
+      skipDangerousModePermissionPrompt = false;
       skipWorkflowUsageWarning = true;
       spinnerVerbs = {
         mode = "replace";
