@@ -183,7 +183,14 @@ in
 
   programs.pi-coding-agent = {
     enable = true;
-    package = agentPkgs.pi;
+    package = pkgs.symlinkJoin {
+      inherit (agentPkgs.pi) pname version meta;
+      paths = [ agentPkgs.pi ];
+      nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+      postBuild = ''
+        wrapProgram "$out/bin/pi" --set-default PI_CACHE_RETENTION long
+      '';
+    };
     extraPackages = [ pkgs.nodejs ];
     mutableSettings = true;
     settings = {
