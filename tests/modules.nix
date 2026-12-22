@@ -22,15 +22,6 @@ let
       lib.file.mkOutOfStoreSymlink = target: { inherit target; };
     };
   };
-  agents = import ../modules/home/agents.nix {
-    inherit lib;
-    config.programs.pi-coding-agent.configDir = ".pi/agent";
-    pkgs.stdenv.hostPlatform.system = data.system;
-    inputs.skills = {
-      lib.names = data.names;
-      packages.${data.system}.default = data.bundle;
-    };
-  };
   mole = import ../modules/home/mac/mole.nix {
     inherit lib;
     config = {
@@ -51,7 +42,6 @@ in
       source = live.config.lib.nixConfig.file data.path;
     in
     builtins.tryEval (if builtins.isPath source then toString source else source);
-  skills = lib.filterAttrs (key: _: lib.hasPrefix ".claude/skills" key) agents.home.file;
   logs = mole.xdg.configFile."mole/whitelist".source;
 }
 .${data.surface}

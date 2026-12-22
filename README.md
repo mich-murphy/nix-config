@@ -295,8 +295,9 @@ into a working copy, so an edit applies without a switch.
 - A switch removes any Dock icon that `modules/darwin/system.nix` doesn't
   declare.
 - To try a JankyBorders value without a switch, run `borders <option>=<value>`.
-- Skills, the Pi audit prompt and Bombadil come from the `skills` input, locked in
-  `flake.lock`. Update with `nix flake update skills`. To try a local edit
+- Skills, the Comment Sicko agent, the Pi audit prompt and Bombadil come from
+  the `skills` input, which installs them with its own Home Manager module.
+  Update with `nix flake update skills`. To try a local edit
   first, switch with `--override-input skills path:$HOME/dev/skills`.
 
 ### Audit properties in Pi

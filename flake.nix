@@ -109,24 +109,10 @@
           ) self.darwinConfigurations
           // {
             skhd-zig-version = pkgsFor.aarch64-darwin.skhd-zig.tests.version;
-            skills-paths =
-              let
-                darwin = self.darwinConfigurations.mut1ny;
-                home = darwin.config.home-manager.users.${darwin.config.system.primaryUser};
-              in
-              import ./checks/skills-paths.nix {
-                inherit home inputs lib;
-                pkgs = pkgsFor.aarch64-darwin;
-              };
           };
 
         x86_64-linux = {
           dev-01-deploy-profile = self.deploy.nodes.dev-01.profiles.home.path;
-          skills-paths = import ./checks/skills-paths.nix {
-            inherit inputs lib;
-            home = self.homeConfigurations."dev@dev-01".config;
-            pkgs = pkgsFor.x86_64-linux;
-          };
         }
         // deployPkgs.deploy-rs.lib.deployChecks self.deploy;
       };
