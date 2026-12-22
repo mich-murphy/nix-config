@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = [
+    pkgs.atlas-official
     pkgs.azure-cli
     pkgs.doctl
     pkgs.namespace-cli

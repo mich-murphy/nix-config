@@ -138,6 +138,7 @@
         system:
         {
           inherit (pkgsFor.${system})
+            atlas-official
             moshi-hook
             plannotator-tui
             herdr-plugin-annotate
@@ -186,6 +187,7 @@
       checks = forAllSystems (
         system:
         {
+          atlas-official-version = pkgsFor.${system}.atlas-official.tests.version;
           moshi-hook-version = pkgsFor.${system}.moshi-hook.tests.version;
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
