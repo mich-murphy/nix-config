@@ -105,7 +105,7 @@ description = "Review the agent's last reply"
 
 [ui]
 prompt_new_tab_name = false
-sidebar_width = 24
+sidebar_width = 25
 
 show_agent_labels_on_pane_borders = false
 [ui.toast]
