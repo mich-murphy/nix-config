@@ -2,6 +2,7 @@
 {
   home.packages = [
     pkgs.azure-cli
+    pkgs.bun
     pkgs.doctl
     pkgs.namespace-cli
     pkgs.namespace-devbox

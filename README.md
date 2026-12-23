@@ -409,6 +409,11 @@ assertion. To refresh the patches:
 
 Once upstream has every fix, delete the overlay entry and the patch directory.
 
+Bun has no patches. `overlays/modifications.nix` raises it to 1.5.0, which the
+BusinessCraft repository requires, until nixpkgs catches up. Evaluation then
+stops at its assertion: delete the entry. To pin another release, change
+`version` and the hashes to match that release's `SHASUMS256.txt`.
+
 ## Services
 
 ### Moshi

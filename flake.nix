@@ -134,7 +134,7 @@
             ;
         }
         // lib.optionalAttrs pkgsFor.${system}.stdenv.hostPlatform.isDarwin {
-          inherit (pkgsFor.${system}) jankyborders skhd-zig;
+          inherit (pkgsFor.${system}) bun jankyborders skhd-zig;
         }
       );
 
