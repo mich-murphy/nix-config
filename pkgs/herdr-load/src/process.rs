@@ -75,6 +75,23 @@ pub fn read_tree(processes: &mut impl Processes, root: i32) -> Reading {
     Reading::Changing
 }
 
+/// Docker counts CPU time in nanoseconds, and macOS in ticks of [`Processes::now`].
+pub fn ticks_from_nanos(nanos: u64) -> u64 {
+    #[repr(C)]
+    struct Timebase {
+        numer: u32,
+        denom: u32,
+    }
+    unsafe extern "C" {
+        fn mach_timebase_info(info: *mut Timebase) -> i32;
+    }
+    let mut timebase = Timebase { numer: 1, denom: 1 };
+    // SAFETY: `Timebase` has the layout of `mach_timebase_info_data_t`, and is writable.
+    unsafe { mach_timebase_info(&raw mut timebase) };
+    let ticks = u128::from(nanos) * u128::from(timebase.denom) / u128::from(timebase.numer);
+    u64::try_from(ticks).unwrap_or(u64::MAX)
+}
+
 pub struct System {
     buffer: Vec<libc::pid_t>,
 }

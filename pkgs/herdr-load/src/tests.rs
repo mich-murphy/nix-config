@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
@@ -11,7 +11,8 @@ use hegel::extras::serde_json as gj;
 use hegel::{Database, Generator, Settings, TestCase, generators as gs};
 use serde_json::{Value, json};
 
-use crate::process::{Processes, Reading, System, Usage, read_tree};
+use crate::container::{Container, parse_list, parse_stats, read_containers, session_id};
+use crate::process::{Processes, Reading, System, Usage, read_tree, ticks_from_nanos};
 use crate::{
     GB, INTERVAL, MAX_REPLY, POLL, Session, TIMEOUT, label, parse_agents, parse_reply,
     parse_shell_pid, percent_of_mac, read_reply, refresh,
@@ -171,6 +172,7 @@ impl<'a> World<'a> {
             cpu: total.cpu,
             at,
             hidden,
+            containers: Vec::new(),
         };
         (session, total.memory)
     }
@@ -400,6 +402,7 @@ impl FakeHerdr {
                                 "pane_id": pane,
                                 "terminal_id": format!("{id}-{pane}"),
                                 "tokens": shown.get(*pane),
+                                "agent_session": { "value": transcript(pane) },
                             })
                         });
                         json!({ "agents": agents.collect::<Vec<_>>() })
@@ -480,14 +483,14 @@ fn a_bad_reply_for_one_session_does_not_stop_the_others(tc: TestCase) {
     let herdr = FakeHerdr::start_broken(&["first", "bad", "last"], method, broken);
     let mut sessions = HashMap::new();
     for _ in 0..2 {
-        let _ = refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions);
+        let _ = refresh(&herdr.socket, 1, &mut Same(BIG), &[], &mut sessions);
     }
     let expected = ["first", "last"].map(|pane| {
         json!({
             "pane_id": pane,
             "source": "herdr-load",
             "tokens": { "cpu": "0%", "ram": "6.0G" },
-            "ttl_ms": 30_000,
+            "ttl_ms": 35_000,
         })
     });
     assert_eq!(herdr.take_reports(), expected);
@@ -498,7 +501,7 @@ fn a_reused_process_id_starts_again_without_a_reading() {
     let herdr = FakeHerdr::start(&["pane"]);
     let mut sessions = HashMap::new();
     let mut reports_after = |usage| {
-        refresh(&herdr.socket, 1, &mut Same(usage), &mut sessions).unwrap();
+        refresh(&herdr.socket, 1, &mut Same(usage), &[], &mut sessions).unwrap();
         herdr.take_reports().len()
     };
     let reused = Usage {
@@ -516,7 +519,7 @@ fn a_restarted_herdr_starts_every_session_again() {
     let mut reports_from_new_herdr = || {
         let herdr = FakeHerdr::start(&["pane"]);
         [(); 2].map(|()| {
-            refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions).unwrap();
+            refresh(&herdr.socket, 1, &mut Same(BIG), &[], &mut sessions).unwrap();
             herdr.take_reports().len()
         })
     };
@@ -529,7 +532,7 @@ fn numbers_are_removed_once_when_a_session_goes_quiet() {
     let herdr = FakeHerdr::start(&["pane"]);
     let mut sessions = HashMap::new();
     let mut tokens_after = |usage| {
-        refresh(&herdr.socket, 1, &mut Same(usage), &mut sessions).unwrap();
+        refresh(&herdr.socket, 1, &mut Same(usage), &[], &mut sessions).unwrap();
         let reports = herdr.take_reports();
         let tokens = reports.iter().map(|report| report["tokens"].clone());
         tokens.collect::<Vec<_>>()
@@ -576,7 +579,7 @@ fn a_failed_reading_is_skipped_and_the_next_covers_the_gap() {
     let readings = [(100, 50, false), (200, 90, true), (300, 150, false)];
     let seen = readings.map(|(now, cpu, failing)| {
         let mut system = Flaky { now, cpu, failing };
-        refresh(&herdr.socket, 1, &mut system, &mut sessions).unwrap();
+        refresh(&herdr.socket, 1, &mut system, &[], &mut sessions).unwrap();
         let reports = herdr.take_reports();
         let shown = reports.iter().map(|report| report["tokens"]["cpu"].clone());
         shown.collect::<Vec<_>>()
@@ -592,9 +595,9 @@ fn labels_outlast_slow_replies_for_ten_sessions() {
     let mut sessions = HashMap::new();
     let longest_gap = [(); 3].map(|()| {
         let before = herdr.requests.load(Ordering::Relaxed);
-        refresh(&herdr.socket, 1, &mut Same(BIG), &mut sessions).unwrap();
+        refresh(&herdr.socket, 1, &mut Same(BIG), &[], &mut sessions).unwrap();
         let requests = herdr.requests.load(Ordering::Relaxed) - before;
-        INTERVAL + (TIMEOUT + POLL) * u32::try_from(requests).unwrap()
+        INTERVAL + 2 * TIMEOUT + (TIMEOUT + POLL) * u32::try_from(requests).unwrap()
     });
     let longest_gap = longest_gap.into_iter().max().unwrap();
     let reports = herdr.take_reports();
@@ -615,7 +618,7 @@ fn numbers_appear_at_five_percent_and_stay_until_under_three() {
         cpu += percent;
         let failing = false;
         let mut system = Flaky { now, cpu, failing };
-        refresh(&herdr.socket, 1, &mut system, &mut sessions).unwrap();
+        refresh(&herdr.socket, 1, &mut system, &[], &mut sessions).unwrap();
         let reports = herdr.take_reports();
         let shown = reports.iter().map(|report| report["tokens"]["cpu"].clone());
         shown.collect::<Vec<_>>()
@@ -786,5 +789,243 @@ fn an_oversized_reply_is_refused() {
 #[test]
 fn a_missing_herdr_is_an_error() {
     let socket = std::env::temp_dir().join("herdr-load-missing.sock");
-    assert!(refresh(&socket, 1, &mut Same(BIG), &mut HashMap::new()).is_err());
+    assert!(refresh(&socket, 1, &mut Same(BIG), &[], &mut HashMap::new()).is_err());
+}
+
+fn transcript(pane: &str) -> String {
+    format!("/sessions/2026-12-20T23-32-01-401Z_id-{pane}.jsonl")
+}
+
+fn container(id: &str, pane: &str, cpu: u64, memory: u64) -> Container {
+    Container {
+        id: id.to_owned(),
+        session: format!("id-{pane}"),
+        cpu,
+        memory,
+    }
+}
+
+#[test]
+fn a_session_is_known_by_its_id_or_either_transcript_name() {
+    let id = "01a295cc-42f9-71f6-9afa-8b256f4b293c";
+    let pi =
+        format!("/Users/me/.pi/agent/sessions/--Users-me_x--/2026-12-20T23-32-01-401Z_{id}.jsonl");
+    let claude = format!("/Users/me/.claude/projects/-Users-me_x/{id}.jsonl");
+    for session in [id, &pi, &claude] {
+        assert_eq!(session_id(session), Some(id));
+    }
+}
+
+#[hegel::test(settings(2000))]
+fn a_container_is_linked_only_by_the_folder_of_a_single_session(tc: TestCase) {
+    let sessions = [
+        "01a295cc-42f9-71f6-9afa-8b256f4b293c",
+        "01a2a002-699c-735f-8bd7-1b968c3a9bb3",
+    ];
+    let mut list = Vec::new();
+    let mut expected = Vec::new();
+    for id in 0..tc.draw(gs::integers::<u8>().max_value(6)) {
+        let mut seen = BTreeSet::new();
+        let mut mounts = Vec::new();
+        for _ in 0..tc.draw(gs::integers::<u8>().max_value(5)) {
+            let session = tc.draw(gs::sampled_from(sessions.to_vec()));
+            let (source, linked) = match tc.draw(gs::integers::<u8>().max_value(8)) {
+                0 => (format!("/private/tmp/claude-501/-Users-me/{session}"), true),
+                1 => (
+                    format!("/tmp/claude-501/-Users-me/{session}/scratchpad/src"),
+                    true,
+                ),
+                2 => ("/private/tmp/claude-501/-Users-me".to_owned(), false),
+                3 => ("/private/tmp/claude-501/-Users-me/".to_owned(), false),
+                4 => (format!("/private/tmp/pi-claude-501/x/{session}"), false),
+                5 => (format!("/Users/me/claude-work/x/{session}"), false),
+                6 => (format!("/Users/me/{session}/src"), false),
+                7 => (String::new(), false),
+                _ => (tc.draw(gs::text()).replace("/claude-", ""), false),
+            };
+            if linked {
+                seen.insert(session);
+            }
+            mounts.push(json!({ "Source": source }));
+        }
+        list.push(json!({ "Id": id.to_string(), "Mounts": mounts }));
+        if seen.len() == 1 {
+            let session = seen.into_iter().next().unwrap();
+            expected.push((id.to_string(), session.to_owned()));
+        }
+    }
+    assert_eq!(parse_list(&json!(list)).unwrap(), expected);
+}
+
+#[hegel::test(settings(2000))]
+fn unusable_readings_are_skipped_and_the_rest_kept(tc: TestCase) {
+    let (mut linked, mut replies, mut expected) = (Vec::new(), Vec::new(), Vec::new());
+    for id in 0..tc.draw(gs::integers::<u8>().max_value(6)) {
+        let id = id.to_string();
+        linked.push((id.clone(), "session".to_owned()));
+        let (nanos, usage) = (tc.draw(gs::integers()), tc.draw(gs::integers::<u64>()));
+        let cache = tc.draw(gs::integers::<u64>());
+        let mut reply = json!({
+            "id": id,
+            "cpu_stats": { "cpu_usage": { "total_usage": nanos } },
+            "memory_stats": { "usage": usage, "stats": { "inactive_file": cache } },
+        });
+        match tc.draw(gs::integers::<u8>().max_value(3)) {
+            0 => reply = json!({ "message": format!("No such container: {id}") }),
+            1 => reply["memory_stats"] = json!({}),
+            _ => expected.push(Container {
+                id,
+                session: "session".to_owned(),
+                cpu: ticks_from_nanos(nanos),
+                memory: if cache > usage { usage } else { usage - cache },
+            }),
+        }
+        let at = tc.draw(gs::integers::<usize>().max_value(replies.len()));
+        replies.insert(at, reply);
+    }
+    assert_eq!(parse_stats(linked, &replies), expected);
+}
+
+/// `Instant` counts nanoseconds on the same clock.
+#[test]
+fn nanoseconds_convert_to_the_ticks_of_the_process_clock() {
+    let system = System::new();
+    let nanos = |instant: Instant| u64::try_from(instant.elapsed().as_nanos()).unwrap();
+    let outer = Instant::now();
+    let first = system.now();
+    let inner = Instant::now();
+    thread::sleep(Duration::from_millis(50));
+    let least = ticks_from_nanos(nanos(inner));
+    let ticks = system.now() - first;
+    // One more tick, because both clocks round down.
+    let most = ticks_from_nanos(nanos(outer)) + 1;
+    assert!((least.saturating_sub(1)..=most).contains(&ticks));
+}
+
+#[test]
+fn a_container_counts_for_its_own_session_from_its_second_reading() {
+    let herdr = FakeHerdr::start(&["owner", "other"]);
+    let mut sessions = HashMap::new();
+    let old = |cpu| vec![container("old", "owner", cpu, 6 * GIB)];
+    let both = |cpu, new| [old(cpu), vec![container("new", "owner", new, GIB)]].concat();
+    // Each process uses 1% throughout.
+    let readings = [
+        old(1_000_000),
+        old(1_000_040),
+        both(1_000_060, 5_000_000),
+        both(1_000_070, 5_000_030),
+        Vec::new(),
+        old(1_000_200),
+        old(1_000_210),
+    ];
+    let mut now = 0;
+    let seen = readings.map(|containers| {
+        now += 100;
+        let mut system = Flaky {
+            now,
+            cpu: now / 100,
+            failing: false,
+        };
+        refresh(&herdr.socket, 1, &mut system, &containers, &mut sessions).unwrap();
+        let reports = herdr.take_reports().into_iter();
+        let shown = reports.map(|report| {
+            let part = |name: &str| report["tokens"][name].as_str().unwrap_or("-").to_owned();
+            let pane = report["pane_id"].as_str().unwrap();
+            format!("{pane} {} {}", part("cpu"), part("ram"))
+        });
+        shown.collect::<Vec<_>>().join(", ")
+    });
+    let expected = [
+        "",
+        "owner 41% 7.0G",
+        "owner 21% 8.0G",
+        "owner 41% 8.0G",
+        "owner - -",
+        "owner 1% 7.0G",
+        "owner 11% 7.0G",
+    ];
+    assert_eq!(seen, expected);
+}
+
+/// Answers each request for a path containing a key with that key's raw HTTP reply.
+fn fake_docker(name: &str, replies: Vec<(&'static str, String)>) -> PathBuf {
+    let socket = std::env::temp_dir().join(format!("hd{}-{name}", std::process::id()));
+    let _ = std::fs::remove_file(&socket);
+    let listener = UnixListener::bind(&socket).unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            let request = lines.next().unwrap().unwrap();
+            while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+            match replies.iter().find(|(path, _)| request.contains(path)) {
+                Some((_, reply)) => stream.write_all(reply.as_bytes()).unwrap(),
+                None => thread::sleep(Duration::from_secs(5)),
+            }
+        }
+    });
+    socket
+}
+
+fn http(status: &str, body: &Value) -> String {
+    let body = body.to_string();
+    let length = body.len();
+    format!("HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}")
+}
+
+fn linked_list(ids: &[&str]) -> String {
+    let mounts = json!([{ "Source": "/private/tmp/claude-501/project/session/scratchpad" }]);
+    let list = ids.iter().map(|id| json!({ "Id": id, "Mounts": mounts }));
+    let body = json!(list.collect::<Vec<_>>()).to_string();
+    // Docker sends the list in chunks.
+    let (head, tail) = body.split_at(body.len() / 2);
+    let chunks = [head, tail, ""].map(|part| format!("{:x}\r\n{part}\r\n", part.len()));
+    let headers = "HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked";
+    format!("{headers}\r\n\r\n{}", chunks.concat())
+}
+
+#[test]
+fn a_container_that_exits_after_being_listed_does_not_stop_the_others() {
+    let stats = |id| {
+        let body = json!({
+            "id": id,
+            "cpu_stats": { "cpu_usage": { "total_usage": 1_000 } },
+            "memory_stats": { "usage": 50, "stats": { "inactive_file": 20 } },
+        });
+        http("200 OK", &body)
+    };
+    let gone = http("404 Not Found", &json!({ "message": "No such container" }));
+    let replies = vec![
+        ("/containers/json", linked_list(&["first", "gone", "last"])),
+        ("/first/stats?stream=false&one-shot=true", stats("first")),
+        ("/gone/", gone),
+        ("/last/stats?stream=false&one-shot=true", stats("last")),
+    ];
+    let socket = fake_docker("exits", replies);
+    let found = read_containers(&socket, TIMEOUT).unwrap();
+    let _ = std::fs::remove_file(&socket);
+    let expected = ["first", "last"].map(|id| Container {
+        id: id.to_owned(),
+        session: "session".to_owned(),
+        cpu: ticks_from_nanos(1_000),
+        memory: 30,
+    });
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_docker_that_fails_or_hangs_is_an_error() {
+    let missing = std::env::temp_dir().join("herdr-load-missing-docker.sock");
+    assert!(read_containers(&missing, TIMEOUT).is_err());
+    let error = http("500 Internal Server Error", &json!({ "message": "broken" }));
+    let broken = fake_docker("broken", vec![("/containers/json", error)]);
+    assert!(read_containers(&broken, TIMEOUT).is_err());
+    let list = linked_list(&["stuck", "stuck-too"]);
+    let hanging = fake_docker("hanging", vec![("/containers/json", list)]);
+    let started = Instant::now();
+    assert!(read_containers(&hanging, Duration::from_millis(300)).is_err());
+    assert!(started.elapsed() < Duration::from_secs(2));
+    for socket in [broken, hanging] {
+        let _ = std::fs::remove_file(socket);
+    }
 }
