@@ -1,5 +1,7 @@
 //! Shows each agent session's CPU and RAM in Herdr's sidebar, as the `$cpu` and `$ram` tokens.
+//! Counts the session's processes, and the containers that can be linked to it.
 
+mod container;
 mod process;
 #[cfg(test)]
 mod tests;
@@ -11,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, thread};
 
+use container::{Container, read_containers, session_id};
 use process::{Processes, Reading, System, read_tree};
 use serde_json::{Value, json};
 
@@ -19,8 +22,8 @@ const TIMEOUT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(100);
 const MAX_REPLY: usize = 1 << 24;
 /// Longer than the gap between two updates when Herdr takes the whole [`TIMEOUT`] to answer each
-/// request for ten sessions.
-const EXPIRY_MS: u64 = 30_000;
+/// request for ten sessions, and Docker takes it twice.
+const EXPIRY_MS: u64 = 35_000;
 const SHOW_PERCENT: u64 = 5;
 const HIDE_PERCENT: u64 = 3;
 const QUIET_TENTHS_OF_GB: u64 = 50;
@@ -31,6 +34,8 @@ struct Agent {
     terminal: String,
     pane: String,
     labelled: bool,
+    /// The agent's own ID for this session, which links containers to it.
+    session: Option<String>,
 }
 
 struct Session {
@@ -39,12 +44,13 @@ struct Session {
     cpu: u64,
     at: u64,
     hidden: Vec<i32>,
+    containers: Vec<Container>,
 }
 
 impl Session {
     /// Unknown when a hidden process has exited: its whole lifetime was just added to `cpu`.
     fn percent_since(&self, previous: &Self, cores: u64) -> Option<u64> {
-        let used = self.cpu.saturating_sub(previous.cpu);
+        let used = self.cpu.saturating_sub(previous.cpu) + self.container_cpu_since(previous);
         let elapsed = self.at.saturating_sub(previous.at);
         previous
             .hidden
@@ -52,11 +58,23 @@ impl Session {
             .all(|pid| self.hidden.contains(pid))
             .then(|| percent_of_mac(used, elapsed, cores))
     }
+
+    /// A container counts from its second reading. One that is missing from `previous` may be old,
+    /// if Docker failed to answer then, and its whole lifetime would look like new work.
+    fn container_cpu_since(&self, previous: &Self) -> u64 {
+        let used = self.containers.iter().filter_map(|container| {
+            let mut before = previous.containers.iter();
+            let before = before.find(|before| before.id == container.id)?;
+            Some(container.cpu.saturating_sub(before.cpu))
+        });
+        used.sum()
+    }
 }
 
 fn main() {
-    let Some(socket) = env::args_os().nth(1).map(PathBuf::from) else {
-        eprintln!("usage: herdr-load <herdr-socket>");
+    let mut sockets = env::args_os().skip(1).map(PathBuf::from);
+    let (Some(socket), Some(docker)) = (sockets.next(), sockets.next()) else {
+        eprintln!("usage: herdr-load <herdr-socket> <docker-socket>");
         std::process::exit(2);
     };
     let cores = thread::available_parallelism().expect("core count").get() as u64;
@@ -64,8 +82,13 @@ fn main() {
     let mut sessions = HashMap::new();
     let mut last_error = String::new();
     loop {
-        let error = refresh(&socket, cores, &mut system, &mut sessions)
+        let (containers, docker_error) = match read_containers(&docker, TIMEOUT) {
+            Ok(containers) => (containers, None),
+            Err(error) => (Vec::new(), Some(error)),
+        };
+        let error = refresh(&socket, cores, &mut system, &containers, &mut sessions)
             .err()
+            .or(docker_error)
             .map_or_else(String::new, |error| error.to_string());
         if !error.is_empty() && error != last_error {
             eprintln!("{error}");
@@ -79,13 +102,14 @@ fn refresh(
     socket: &Path,
     cores: u64,
     system: &mut impl Processes,
+    containers: &[Container],
     sessions: &mut HashMap<String, Session>,
 ) -> io::Result<()> {
     let agents = parse_agents(&request(socket, "agent.list", &json!({}))?);
     sessions.retain(|terminal, _| agents.iter().any(|agent| agent.terminal == *terminal));
     let mut result = Ok(());
     for agent in &agents {
-        if let Err(error) = refresh_agent(socket, cores, system, sessions, agent) {
+        if let Err(error) = refresh_agent(socket, cores, system, containers, sessions, agent) {
             result = Err(error);
         }
     }
@@ -96,6 +120,7 @@ fn refresh_agent(
     socket: &Path,
     cores: u64,
     system: &mut impl Processes,
+    containers: &[Container],
     sessions: &mut HashMap<String, Session>,
     agent: &Agent,
 ) -> io::Result<()> {
@@ -123,19 +148,26 @@ fn refresh_agent(
             return Ok(());
         }
     };
+    let containers: Vec<Container> = containers
+        .iter()
+        .filter(|container| agent.session.as_ref() == Some(&container.session))
+        .cloned()
+        .collect();
+    let memory = total.memory + containers.iter().map(|it| it.memory).sum::<u64>();
     let session = Session {
         pid,
         start: total.start,
         cpu: total.cpu,
         at,
         hidden,
+        containers,
     };
     let percent = previous.and_then(|previous| session.percent_since(previous, cores));
     sessions.insert(agent.terminal.clone(), session);
     let Some(percent) = percent else {
         return Ok(());
     };
-    let tokens = match label(percent, total.memory, agent.labelled) {
+    let tokens = match label(percent, memory, agent.labelled) {
         Some((cpu, ram)) => json!({ "cpu": cpu, "ram": ram }),
         None if agent.labelled => json!({ "cpu": null, "ram": null }),
         None => return Ok(()),
@@ -178,6 +210,10 @@ fn parse_agents(result: &Value) -> Vec<Agent> {
                 terminal: agent["terminal_id"].as_str()?.to_owned(),
                 pane: agent["pane_id"].as_str()?.to_owned(),
                 labelled: tokens["cpu"].is_string() || tokens["ram"].is_string(),
+                session: agent["agent_session"]["value"]
+                    .as_str()
+                    .and_then(session_id)
+                    .map(str::to_owned),
             })
         })
         .collect()

@@ -14,6 +14,7 @@ in
       ProgramArguments = [
         (lib.getExe pkgs.herdr-load)
         "${config.xdg.configHome}/herdr/herdr.sock"
+        "${config.home.homeDirectory}/.orbstack/run/docker.sock"
       ];
       RunAtLoad = true;
       KeepAlive = true;
