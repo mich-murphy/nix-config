@@ -3,7 +3,7 @@ final: prev: {
     assert final.lib.assertMsg (final.lib.versionOlder prev.bun.version "1.5.0") ''
       overlays/modifications.nix: nixpkgs now has Bun ${prev.bun.version}, so the
       1.5.0 override is no longer needed. Delete the bun entry here
-      (README.md, Update patched packages).
+      (docs/update.md, Update patched packages).
     '';
     prev.bun.overrideAttrs (
       finalAttrs: old:
@@ -33,7 +33,7 @@ final: prev: {
       and the patches were written for 1.9.0. Drop each patch the new release
       fixes (bottom corners near rounded display corners, borders over Mission
       Control, borders over sheets, full-window buffers), refresh the rest and
-      update the version here (README.md, Update patched packages).
+      update the version here (docs/update.md, Update patched packages).
     '';
     prev.jankyborders.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [

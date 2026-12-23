@@ -5,3 +5,9 @@ config:
   first-line-heading: false
   ol-prefix:
     style: ordered
+  no-inline-html:
+    allowed_elements:
+      - h1
+      - picture
+      - source
+      - img
