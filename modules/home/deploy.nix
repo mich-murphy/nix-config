@@ -25,7 +25,7 @@ activate.custom deployed.activationPackage ''
   for profiles in "$state/nix/profiles" "$state/home-manager/profiles" \
     "''${NIX_STATE_DIR:-/nix/var/nix}/profiles/per-user/$USER"; do
     if [[ -e $profiles/home-manager || -L $profiles/home-manager ]]; then
-      echo "Audit and retire $profiles/home-manager before switching to deploy-rs profile ownership (see README)." >&2
+      echo "Audit and retire $profiles/home-manager before switching to deploy-rs profile ownership (see docs/deploy.md)." >&2
       exit 1
     fi
   done

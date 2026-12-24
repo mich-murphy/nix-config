@@ -49,18 +49,18 @@ Open work only. Last reviewed on 2026-12-07.
 
 ## Updates
 
-On or after 2027-01-17, [update dependencies](README.md#update-dependencies),
+On or after 2027-01-17, [update dependencies](docs/update.md#update-dependencies),
 then move the date on a month. Check the pins outside `flake.lock` too:
 
 - [ ] GitHub Actions: check each release SHA and version comment.
-- [ ] [Moshi](README.md#moshi), [devbox](https://github.com/namespacelabs/devbox/releases)
+- [ ] [Moshi](docs/services.md#moshi), [devbox](https://github.com/namespacelabs/devbox/releases)
       and [nixcache](https://public.namespaceblobs.com/nixcache/releases/latest/nixcache.json):
       verify each platform's digest.
 - [ ] [plannotator-tui](https://github.com/plannotator/plannotator-tui/releases)
       and [Annotate](https://github.com/plannotator/herdr-annotate/commits/main):
       update together. Check the Rust runtime version and Cargo hashes.
 - [ ] [JankyBorders](https://github.com/FelixKratz/JankyBorders/releases):
-      [refresh the patches](README.md#update-patched-packages) if needed.
+      [refresh the patches](docs/update.md#update-patched-packages) if needed.
 - [ ] [skhd.zig](https://github.com/jackielii/skhd.zig/releases): update the
       version and hash in `pkgs/skhd-zig`.
 - [ ] [herdr-splits.nvim](https://github.com/lmilojevicc/herdr-splits.nvim/tags):
