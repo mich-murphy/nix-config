@@ -64,7 +64,7 @@ in
     ];
     settings.user = {
       name = "mich-murphy";
-      email = "github@elmurphy.com";
+      email = "83620229+mich-murphy@users.noreply.github.com";
     };
   };
 }
