@@ -3,8 +3,11 @@
   stdenvNoCC,
   fetchurl,
   testers,
+  atlas,
 }:
 let
+  nixpkgsAtlasIsCommunitySource =
+    (atlas ? vendorHash) && (atlas.meta.license or null) == lib.licenses.asl20;
   version = "1.4.0";
   sources = {
     aarch64-darwin = {
@@ -18,6 +21,13 @@ let
   };
   system = stdenvNoCC.hostPlatform.system;
 in
+assert lib.assertMsg nixpkgsAtlasIsCommunitySource ''
+  pkgs/atlas-official/package.nix: nixpkgs' atlas (${atlas.version or "unknown"}) is no
+  longer the Apache-2.0 source build. Check whether it now ships Atlas's
+  official binary (with `atlas login`); if so, switch
+  modules/home/mac/packages.nix to pkgs.atlas, remove atlas-official from
+  flake.nix, and delete pkgs/atlas-official. Otherwise update this assertion.
+'';
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "atlas-official";
   inherit version;
