@@ -192,7 +192,10 @@ in
     settings = {
       collapseChangelog = true;
       extensions = [ ];
-      markdown.mermaid = "final";
+      markdown = {
+        mermaid = "final";
+        showLinkUrls = true;
+      };
       notices.cacheMisses = true;
       quietStartup = true;
       retry.maxRetries = 6;
