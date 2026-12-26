@@ -111,6 +111,9 @@
           ) self.darwinConfigurations
           // {
             skhd-zig-version = pkgsFor.aarch64-darwin.skhd-zig.tests.version;
+            herdr-load-fmt = pkgsFor.aarch64-darwin.herdr-load.tests.fmt;
+            herdr-load-clippy = pkgsFor.aarch64-darwin.herdr-load.tests.clippy;
+            herdr-load-test = pkgsFor.aarch64-darwin.herdr-load.tests.test;
           };
 
         x86_64-linux = {
