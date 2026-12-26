@@ -13,5 +13,5 @@
 - Done means a clean working tree and one PR unless the changes can be reviewed separately.
 - Never remove a worktree, or a branch that one has checked out. The user does that. Say which ones are finished.
 - If a command is missing or the wrong version, run it with `nix shell nixpkgs#<package> -c <command>`. Don't install it or search `/nix/store` for it.
-- When a human step has a URL (sign-in, approval, plan review or deployment gate), put the full, current URL in that message as plain text.
+- When a step needs a human action (an approval, a plan or a deployment gate), post its full URL.
 - If Git over SSH fails, use HTTPS with `gh`.
