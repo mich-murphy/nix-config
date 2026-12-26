@@ -115,6 +115,13 @@ hooks = [
     entry = "sh -c 'bad=$(git ls-files | grep -iE \"$1\" || true); if [ -n \"$bad\" ]; then printf \"%s\\n\" \"$bad\"; echo \"Keep working notes out of the repo; put them in the PR description or an issue instead.\"; exit 1; fi' _ '(^|/)(faults|scratchbook|scratch|\\.scratch|notes|agent-notes|findings|writeups|handoff)/|^(GARDEN_REPORT|NOTES|SCRATCH[^/]*|HANDOFF[^/]*|[^/]+-notes)\\.md$'",
     pass_filenames = false,
   },
+  {
+    id = "no-paid-search-in-evals",
+    name = "no paid search (Exa/Parallel) in evals",
+    language = "system",
+    entry = "nix shell --inputs-from . nixpkgs#python3 --command python3 scripts/check-eval-search.py",
+    pass_filenames = false,
+  },
 ]
 
 [[repos]]
