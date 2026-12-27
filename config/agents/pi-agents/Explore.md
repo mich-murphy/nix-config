@@ -1,9 +1,9 @@
 ---
 display_name: explore
-description: Trace code paths and verify source locations without changing files. Has no shell or web access
+description: Trace, map or review code and documents without changing files. Has no shell or web access, so send work that needs git, curl or SSH to general-purpose
 tools: read, grep, find, ls
-model: openai/gpt-6-luna
-thinking: high
+model: openai/gpt-6.2-sol
+thinking: medium
 inherit_context: false
 locked: inherit_context
 prompt_mode: replace
