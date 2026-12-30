@@ -90,5 +90,14 @@ herdr plugin install -y lmilojevicc/herdr-splits.nvim --ref v0.5.4
 
 The Mac uses nixcache to read CI's builds. The launchd agent listens on
 `127.0.0.1:18765` and uses your `nsc login` session, which expires after about
-a month. To check the session, run `nsc auth check-login`. To renew it, run
-`nsc login`.
+a month. When it expires, Nix reports `HTTP error 502` and
+`blob cache unavailable`. To renew the session, log in and restart the agent,
+which otherwise keeps using the expired session:
+
+```sh
+nsc login
+launchctl kickstart -k gui/$(id -u)/org.nix-community.home.nixcache
+```
+
+To check the result, run `curl -i http://127.0.0.1:18765/nix-cache-info`. Don't
+rely on `nsc auth check-login`: it can pass while the agent still fails.

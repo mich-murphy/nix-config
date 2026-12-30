@@ -27,6 +27,20 @@ final: prev: {
         };
       }
     );
+  gfxstream =
+    assert final.lib.assertMsg (!final.lib.hasInfix "MacNative.m" (prev.gfxstream.postPatch or "")) ''
+      overlays/modifications.nix: nixpkgs now patches MacNative.m in gfxstream, as in
+      https://github.com/NixOS/nixpkgs/pull/607718. Delete the gfxstream entry here
+      (docs/update.md, Remove the gfxstream override).
+    '';
+    prev.gfxstream.overrideAttrs (old: {
+      postPatch =
+        (old.postPatch or "")
+        + final.lib.optionalString final.stdenv.hostPlatform.isDarwin ''
+          substituteInPlace host/gl/glestranslator/EGL/MacNative.m \
+            --replace-fail 'IOSurfaceRef* surface = (IOSurfaceRef*)iosurface;' 'IOSurfaceRef surface = (IOSurfaceRef)iosurface;'
+        '';
+    });
   jankyborders =
     assert final.lib.assertMsg (prev.jankyborders.version == "1.9.0") ''
       overlays/modifications.nix: nixpkgs now has JankyBorders ${prev.jankyborders.version},
