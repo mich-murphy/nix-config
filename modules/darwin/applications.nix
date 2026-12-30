@@ -43,7 +43,8 @@ in
 
   fonts.packages = [
     pkgs.nerd-fonts.jetbrains-mono
-    pkgs.nerd-fonts.monaspace
+    pkgs.nerd-fonts.monaspice
+    pkgs.nerd-fonts.departure-mono
     pkgs.nerd-fonts._0xproto
   ];
 
