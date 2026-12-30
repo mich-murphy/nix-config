@@ -92,6 +92,13 @@ Delete the override if you no longer need it. To pin a different release,
 update `version`, the assertion's version threshold, and the hashes from
 that release's `SHASUMS256.txt`.
 
+### Remove the gfxstream override
+
+`overlays/modifications.nix` carries the macOS build fix from
+[nixpkgs#607718](https://github.com/NixOS/nixpkgs/pull/607718), which `snouty`
+needs through Podman. When Nixpkgs includes the fix, the assertion stops
+evaluation. Delete the override and this section.
+
 ## Choose where to install a package
 
 Use the following table to choose where to declare a package:
