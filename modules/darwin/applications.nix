@@ -60,6 +60,7 @@ in
         HOMEBREW_SERVICES_NO_DOMAIN_WARNING = "1";
       };
     };
+    brews = [ "xcodegen" ];
     casks = [
       "ghostty"
       "karabiner-elements"
