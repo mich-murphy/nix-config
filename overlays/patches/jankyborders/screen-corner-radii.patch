@@ -1,26 +1,164 @@
-From cf99567a84e0e6d4033183387fdaef1cd8cb2e2c Mon Sep 17 00:00:00 2001
+From 049e7edbf3caa806d60384750a5e45aea327f193 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Fri, 13 Nov 2026 22:29:49 +1100
 Subject: [PATCH] match bottom corner radii to rounded display corners
 
 ---
- src/border.c       | 120 ++++++++++++++++++++++++++++++++++++++++++---
- src/border.h       |   1 +
- src/main.c         |   2 +
- src/misc/drawing.h |  66 +++++++++++++++++++++----
- src/misc/window.h  |  40 +++++++++++++++
- src/misc/yabai.h   |   1 +
- src/windows.c      |  19 ++-----
- 7 files changed, 219 insertions(+), 30 deletions(-)
+ src/border.c            | 45 ++++++++++++++++-----
+ src/border.h            |  1 +
+ src/main.c              |  2 +
+ src/misc/corner_radii.h | 89 +++++++++++++++++++++++++++++++++++++++++
+ src/misc/drawing.h      | 66 +++++++++++++++++++++++++-----
+ src/misc/window.h       | 54 +++++++++++++++++++------
+ src/misc/yabai.h        |  1 +
+ src/windows.c           | 19 ++-------
+ 8 files changed, 229 insertions(+), 48 deletions(-)
+ create mode 100644 src/misc/corner_radii.h
 
 diff --git a/src/border.c b/src/border.c
-index 0c0a28e..bb15511 100644
+index 0c0a28e..ccbcfc9 100644
 --- a/src/border.c
 +++ b/src/border.c
-@@ -7,6 +7,94 @@
+@@ -1,4 +1,5 @@
+ #include "border.h"
++#include "misc/corner_radii.h"
+ #include "hashtable.h"
+ #include "misc/extern.h"
+ #include "windows.h"
+@@ -30,12 +31,18 @@ static bool border_check_too_small(struct border* border, CGRect window_frame) {
+   return false;
+ }
  
- extern struct settings g_settings;
+-static bool border_calculate_bounds(struct border* border, CGRect* frame, struct settings* settings) {
++static bool border_calculate_bounds(struct border* border, CGRect* frame, struct settings* settings, float radius) {
+   CGRect window_frame;
+   if (border->is_proxy) window_frame = border->target_bounds;
+   else SLSGetWindowBounds(border->cid, border->target_wid, &window_frame);
  
+   border->target_bounds = window_frame;
++
++  // Proxies have no real window to query and keep the radii they were
++  // created with.
++  if (!border->is_proxy) {
++    border->radii = border_target_corner_radii(border, window_frame, radius);
++  }
+   border->too_small = border_check_too_small(border, window_frame);
+   if (border->too_small) {
+     border_hide(border);
+@@ -92,11 +99,9 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
+ 
+     CGPathAddRect(inner_clip_path, NULL, path_rect);
+   } else {
+-    CGPathAddRoundedRect(inner_clip_path,
+-                         NULL,
+-                         CGRectInset(path_rect, 1.0, 1.0),
+-                         border->inner_radius,
+-                         border->inner_radius             );
++    drawing_path_add_rounded_rect(inner_clip_path,
++                                  CGRectInset(path_rect, 1.0, 1.0),
++                                  corner_radii_outset(border->radii, 1.f));
+   }
+   drawing_clip_between_rect_and_path(border->context, frame, inner_clip_path);
+ 
+@@ -115,7 +120,10 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
+                                               -settings->border_width / 2.f);
+     }
+   } else {
+-    float corner_radius = settings->border_style == BORDER_STYLE_ROUND_UNIFORM ? 9.0 : border->radius;
++    struct corner_radii corner_radius
++                         = settings->border_style == BORDER_STYLE_ROUND_UNIFORM
++                           ? corner_radii_uniform(9.0)
++                           : border->radii;
+ 
+     if (settings->border_style == BORDER_STYLE_ROUND_UNIFORM) {
+       drawing_draw_rounded_rect_with_inset(border->context,
+@@ -177,11 +185,12 @@ void border_update_internal(struct border* border, struct settings* settings) {
+   if (border->external_proxy_wid) return;
+ 
+   int cid = border->cid;
++  enum target_query mode = border->is_proxy ? TARGET_PROXY : TARGET_UPDATE;
++  struct window_target target = window_read_target(cid, border->target_wid, mode);
+   CGRect frame;
+-  if (!border_calculate_bounds(border, &frame, settings)) return;
++  if (!border_calculate_bounds(border, &frame, settings, target.radius)) return;
+ 
+-  uint64_t tags = window_tags(cid, border->target_wid);
+-  border->sticky = tags & WINDOW_TAG_STICKY;
++  border->sticky = target.tags & WINDOW_TAG_STICKY;
+   if (!border->sticky && !is_space_visible(cid, border->sid)) return;
+ 
+ 
+@@ -192,7 +201,7 @@ void border_update_internal(struct border* border, struct settings* settings) {
+     return;
+   } 
+ 
+-  int level = window_level(cid, border->target_wid);
++  int level = target.level;
+   int sub_level = window_sub_level(cid, border->target_wid);
+ 
+   if (!border->wid) {
+@@ -316,6 +325,20 @@ void border_move(struct border* border) {
+     pthread_mutex_lock(&border->mutex);
+     CGRect window_frame;
+     SLSGetWindowBounds(border->cid, border->target_wid, &window_frame);
++
++    // Moving towards or away from a display corner changes the bottom
++    // corner radii, which needs a redraw rather than just a move.
++    struct window_target target = window_read_target(border->cid, border->target_wid, TARGET_MOVE);
++    if (!corner_radii_equal(border_target_corner_radii(border, window_frame, target.radius),
++                            border->radii)) {
++      border->needs_redraw = true;
++      pthread_mutex_unlock(&border->mutex);
++      dispatch_async(dispatch_get_main_queue(), ^{
++        border_update(border, false);
++      });
++      return;
++    }
++
+     CGPoint origin = { .x = window_frame.origin.x
+                             - settings->border_width
+                             - BORDER_PADDING,
+diff --git a/src/border.h b/src/border.h
+index ec357ad..fc20ee6 100644
+--- a/src/border.h
++++ b/src/border.h
+@@ -73,6 +73,7 @@ struct border {
+ 
+   float radius;
+   float inner_radius;
++  struct corner_radii radii;
+ 
+   CGPoint origin;
+   CGRect frame;
+diff --git a/src/main.c b/src/main.c
+index 55918f8..75f796d 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -23,6 +23,7 @@
+ 
+ // Resolved via dlsym because of availability
+ CFArrayRef (* JBSLSWindowIteratorGetCornerRadii)(CFTypeRef) = NULL;
++CGError (* JBSLSDisplayGetCornerRadii)(uint32_t, double*, double*, double*, double*) = NULL;
+ 
+ pid_t g_pid;
+ mach_port_t g_server_port;
+@@ -164,6 +165,7 @@ void load_symbols() {
+     void* lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY | RTLD_LOCAL);
+     if (lib) {
+       JBSLSWindowIteratorGetCornerRadii = dlsym(lib, "SLSWindowIteratorGetCornerRadii");
++      JBSLSDisplayGetCornerRadii = dlsym(lib, "SLSDisplayGetCornerRadii");
+     }
+   }
+ }
+diff --git a/src/misc/corner_radii.h b/src/misc/corner_radii.h
+new file mode 100644
+index 0000000..5e3391f
+--- /dev/null
++++ b/src/misc/corner_radii.h
+@@ -0,0 +1,89 @@
++#pragma once
++#include "../border.h"
++
 +// Loaded via dlsym in main.c
 +extern CGError (*JBSLSDisplayGetCornerRadii)(uint32_t, double*, double*, double*, double*);
 +
@@ -97,8 +235,7 @@ index 0c0a28e..bb15511 100644
 +// border should follow. WindowServer reports no uniform radius exactly when
 +// the corners differ, so only then follow the display corners. Windows that
 +// keep uniform corners near the display edge are left untouched.
-+static struct corner_radii border_target_corner_radii(struct border* border, CGRect window_frame) {
-+  float radius = window_corner_radius(border->cid, border->target_wid);
++static struct corner_radii border_target_corner_radii(struct border* border, CGRect window_frame, float radius) {
 +  if (radius > 0.f) {
 +    if (radius != border->radius) {
 +      border->radius = radius;
@@ -108,102 +245,6 @@ index 0c0a28e..bb15511 100644
 +  }
 +  return border_window_corner_radii(border, window_frame);
 +}
-+
- struct settings* border_get_settings(struct border* border) {
-   assert(pthread_main_np() != 0);
-   return border->setting_override.enabled
-@@ -36,6 +124,12 @@ static bool border_calculate_bounds(struct border* border, CGRect* frame, struct
-   else SLSGetWindowBounds(border->cid, border->target_wid, &window_frame);
- 
-   border->target_bounds = window_frame;
-+
-+  // Proxies have no real window to query and keep the radii they were
-+  // created with.
-+  if (!border->is_proxy) {
-+    border->radii = border_target_corner_radii(border, window_frame);
-+  }
-   border->too_small = border_check_too_small(border, window_frame);
-   if (border->too_small) {
-     border_hide(border);
-@@ -92,11 +186,9 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
- 
-     CGPathAddRect(inner_clip_path, NULL, path_rect);
-   } else {
--    CGPathAddRoundedRect(inner_clip_path,
--                         NULL,
--                         CGRectInset(path_rect, 1.0, 1.0),
--                         border->inner_radius,
--                         border->inner_radius             );
-+    drawing_path_add_rounded_rect(inner_clip_path,
-+                                  CGRectInset(path_rect, 1.0, 1.0),
-+                                  corner_radii_outset(border->radii, 1.f));
-   }
-   drawing_clip_between_rect_and_path(border->context, frame, inner_clip_path);
- 
-@@ -115,7 +207,10 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
-                                               -settings->border_width / 2.f);
-     }
-   } else {
--    float corner_radius = settings->border_style == BORDER_STYLE_ROUND_UNIFORM ? 9.0 : border->radius;
-+    struct corner_radii corner_radius
-+                         = settings->border_style == BORDER_STYLE_ROUND_UNIFORM
-+                           ? corner_radii_uniform(9.0)
-+                           : border->radii;
- 
-     if (settings->border_style == BORDER_STYLE_ROUND_UNIFORM) {
-       drawing_draw_rounded_rect_with_inset(border->context,
-@@ -316,6 +411,19 @@ void border_move(struct border* border) {
-     pthread_mutex_lock(&border->mutex);
-     CGRect window_frame;
-     SLSGetWindowBounds(border->cid, border->target_wid, &window_frame);
-+
-+    // Moving towards or away from a display corner changes the bottom
-+    // corner radii, which needs a redraw rather than just a move.
-+    if (!corner_radii_equal(border_target_corner_radii(border, window_frame),
-+                            border->radii                                 )) {
-+      border->needs_redraw = true;
-+      pthread_mutex_unlock(&border->mutex);
-+      dispatch_async(dispatch_get_main_queue(), ^{
-+        border_update(border, false);
-+      });
-+      return;
-+    }
-+
-     CGPoint origin = { .x = window_frame.origin.x
-                             - settings->border_width
-                             - BORDER_PADDING,
-diff --git a/src/border.h b/src/border.h
-index ec357ad..fc20ee6 100644
---- a/src/border.h
-+++ b/src/border.h
-@@ -73,6 +73,7 @@ struct border {
- 
-   float radius;
-   float inner_radius;
-+  struct corner_radii radii;
- 
-   CGPoint origin;
-   CGRect frame;
-diff --git a/src/main.c b/src/main.c
-index 55918f8..75f796d 100644
---- a/src/main.c
-+++ b/src/main.c
-@@ -23,6 +23,7 @@
- 
- // Resolved via dlsym because of availability
- CFArrayRef (* JBSLSWindowIteratorGetCornerRadii)(CFTypeRef) = NULL;
-+CGError (* JBSLSDisplayGetCornerRadii)(uint32_t, double*, double*, double*, double*) = NULL;
- 
- pid_t g_pid;
- mach_port_t g_server_port;
-@@ -164,6 +165,7 @@ void load_symbols() {
-     void* lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY | RTLD_LOCAL);
-     if (lib) {
-       JBSLSWindowIteratorGetCornerRadii = dlsym(lib, "SLSWindowIteratorGetCornerRadii");
-+      JBSLSDisplayGetCornerRadii = dlsym(lib, "SLSDisplayGetCornerRadii");
-     }
-   }
- }
 diff --git a/src/misc/drawing.h b/src/misc/drawing.h
 index e98394b..5783b6c 100644
 --- a/src/misc/drawing.h
@@ -300,10 +341,10 @@ index e98394b..5783b6c 100644
    CGContextClip(context);
    CGContextDrawLinearGradient(context, gradient, dir[0], dir[1], 0);
 diff --git a/src/misc/window.h b/src/misc/window.h
-index 6203f3d..c85c99a 100644
+index 6203f3d..008c4a9 100644
 --- a/src/misc/window.h
 +++ b/src/misc/window.h
-@@ -10,6 +10,46 @@
+@@ -10,6 +10,25 @@
  #define WINDOW_TAG_IGNORES_CYCLE (1ULL << 18)
  #define WINDOW_TAG_MODAL         (1ULL << 31)
  
@@ -326,30 +367,57 @@ index 6203f3d..c85c99a 100644
 +  return radius;
 +}
 +
-+static inline float window_corner_radius(int cid, uint32_t wid) {
-+  float radius = 0.f;
-+  CFArrayRef window_ref = cfarray_of_cfnumbers(&wid,
-+                                               sizeof(uint32_t),
-+                                               1,
-+                                               kCFNumberSInt32Type);
-+  CFTypeRef query = SLSWindowQueryWindows(cid, window_ref, 0x0);
-+  if (query) {
-+    CFTypeRef iterator = SLSWindowQueryResultCopyWindows(query);
-+    if (iterator
-+        && SLSWindowIteratorGetCount(iterator) > 0
-+        && SLSWindowIteratorAdvance(iterator)     ) {
-+      radius = window_iterator_corner_radius(iterator);
-+    }
-+    if (iterator) CFRelease(iterator);
-+    CFRelease(query);
-+  }
-+  CFRelease(window_ref);
-+  return radius;
-+}
-+
  static inline bool window_suitable(CFTypeRef iterator) {
    uint64_t tags = SLSWindowIteratorGetTags(iterator);
    uint64_t attributes = SLSWindowIteratorGetAttributes(iterator);
+@@ -25,25 +44,34 @@ static inline bool window_suitable(CFTypeRef iterator) {
+   return false;
+ }
+ 
+-static inline uint64_t window_tags(int cid, uint32_t wid) {
+-  uint64_t tags = 0;
+-  CFArrayRef window_ref = cfarray_of_cfnumbers(&wid,
+-                                               sizeof(uint32_t),
+-                                               1,
+-                                               kCFNumberSInt32Type);
+-  CFTypeRef query = SLSWindowQueryWindows(cid, window_ref, 0x0);
++struct window_target {
++  uint64_t tags;
++  int level;
++  float radius;
++};
++
++// Read the target once for the current operation. A move only needs the
++// radius, and a proxy keeps the radius it was created with.
++enum target_query { TARGET_UPDATE, TARGET_MOVE, TARGET_PROXY };
++
++static inline struct window_target window_read_target(int cid, uint32_t wid, enum target_query mode) {
++  struct window_target target = {0};
++  CFArrayRef ids = cfarray_of_cfnumbers(&wid, sizeof(wid), 1, kCFNumberSInt32Type);
++  CFTypeRef query = SLSWindowQueryWindows(cid, ids, 0x0);
+   if (query) {
+     CFTypeRef iterator = SLSWindowQueryResultCopyWindows(query);
+-    if (iterator
+-        && SLSWindowIteratorGetCount(iterator) > 0
+-        && SLSWindowIteratorAdvance(iterator)     ) {
+-      tags = SLSWindowIteratorGetTags(iterator);
++    if (iterator && SLSWindowIteratorAdvance(iterator)) {
++      if (mode != TARGET_MOVE) {
++        target.tags = SLSWindowIteratorGetTags(iterator);
++        target.level = SLSWindowIteratorGetLevel(iterator);
++      }
++      if (mode != TARGET_PROXY) target.radius = window_iterator_corner_radius(iterator);
+     }
+     if (iterator) CFRelease(iterator);
+     CFRelease(query);
+   }
+-  CFRelease(window_ref);
+-  return tags;
++  CFRelease(ids);
++  return target;
+ }
+ 
+ static inline uint32_t get_front_window(int cid) {
 diff --git a/src/misc/yabai.h b/src/misc/yabai.h
 index 0a246da..8a7d483 100644
 --- a/src/misc/yabai.h

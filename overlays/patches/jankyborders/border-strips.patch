@@ -1,4 +1,4 @@
-From 25bf47fd63f95a464428dba58b600c15af9493cf Mon Sep 17 00:00:00 2001
+From ac752db35fb3b9db1f02f906ca95abd66d7d45f5 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Tue, 22 Dec 2026 19:16:38 +1100
 Subject: [PATCH] back only the ring of a border, not the whole window
@@ -8,16 +8,26 @@ strips around the window and release the drawing context after each draw.
 
 Based on FelixKratz/JankyBorders#215 (bb6b8c8) by AnuchitO, without its tests.
 ---
- src/border.c     | 246 ++++++++++++++++++++++++++++++++++-------------
- src/border.h     |  12 ++-
- src/misc/yabai.h |  43 +++++----
- 3 files changed, 214 insertions(+), 87 deletions(-)
+ src/border.c             | 258 +++++++++++++++++----------------------
+ src/border.h             |  12 +-
+ src/misc/border_strips.h | 149 ++++++++++++++++++++++
+ src/misc/yabai.h         |  43 ++++---
+ 4 files changed, 295 insertions(+), 167 deletions(-)
+ create mode 100644 src/misc/border_strips.h
 
 diff --git a/src/border.c b/src/border.c
-index 0d4f8ab..72cbe90 100644
+index 4aa843c..b27e948 100644
 --- a/src/border.c
 +++ b/src/border.c
-@@ -110,7 +110,9 @@ static void border_order_window(struct border* border, CFTypeRef transaction, in
+@@ -1,6 +1,7 @@
+ #include "border.h"
+ #include "misc/corner_radii.h"
+ #include "misc/attached_windows.h"
++#include "misc/border_strips.h"
+ #include "hashtable.h"
+ #include "misc/extern.h"
+ #include "windows.h"
+@@ -24,7 +25,9 @@ static void border_order_window(struct border* border, CFTypeRef transaction, in
        order = BORDER_ORDER_BELOW;
      }
    }
@@ -28,7 +38,7 @@ index 0d4f8ab..72cbe90 100644
  }
  
  struct settings* border_get_settings(struct border* border) {
-@@ -121,10 +123,48 @@ struct settings* border_get_settings(struct border* border) {
+@@ -35,10 +38,11 @@ struct settings* border_get_settings(struct border* border) {
  }
  
  static void border_destroy_window(struct border* border) {
@@ -41,170 +51,32 @@ index 0d4f8ab..72cbe90 100644
 +    border->wids[i] = 0;
 +  }
 +  border->num_pieces = 0;
-+}
-+
-+// Splits the (origin zero) border frame into the pieces that actually need
-+// pixels. Everything drawn lies outside the target window's rounded outline,
-+// so only a ring of thickness `offset + corner radius` has to be backed.
-+static int border_layout_pieces(struct border* border, CGRect frame, struct settings* settings, CGRect pieces[BORDER_MAX_PIECES]) {
-+  float offset = settings->border_width + BORDER_PADDING;
-+  float radius = fmaxf(border->radius, border->inner_radius);
-+  radius = fmaxf(radius, fmaxf(border->radii.bottom_left, border->radii.bottom_right));
-+  float t = ceilf(offset + fmaxf(radius, fmaxf(9.f, BORDER_TSMN)) + 2.f);
-+  float w = frame.size.width;
-+  float h = frame.size.height;
-+
-+  // Fractional frame sizes (e.g. width=13.3) would put the pieces on a
-+  // different pixel grid than the full window: keep a single window there.
-+  // Clipping a stroke of at most one pixel changes Quartz coverage along
-+  // the entire straight edge, even when the strip origin is integral.
-+  if (border->is_proxy
-+      || settings->border_width * (settings->hidpi ? 2.f : 1.f) <= 1.f
-+      || settings->show_background
-+      || w != floorf(w)
-+      || h != floorf(h)
-+      || w <= 2.f * t
-+      || h <= 2.f * t + 1.f) {
-+    pieces[0] = frame;
-+    return 1;
-+  }
-+
-+  // Piece origins are kept on whole points, such that every piece samples
-+  // the exact same pixel grid as a single full-size window would.
-+  float right = floorf(w - t);
-+  float bottom = floorf(h - t);
-+  pieces[0] = CGRectMake(0, 0, w, t);                         // top
-+  pieces[1] = CGRectMake(0, bottom, w, h - bottom);           // bottom
-+  pieces[2] = CGRectMake(0, t, t, bottom - t);                // left
-+  pieces[3] = CGRectMake(right, t, w - right, bottom - t);    // right
-+  return 4;
  }
  
  static bool border_check_too_small(struct border* border, CGRect window_frame) {
-@@ -167,29 +207,28 @@ static bool border_calculate_bounds(struct border* border, CGRect* frame, struct
-   return true;
+@@ -82,124 +86,52 @@ static bool border_calculate_bounds(struct border* border, CGRect* frame, struct
  }
  
--static void border_draw(struct border* border, CGRect frame, struct settings* settings) {
+ static void border_draw(struct border* border, CGRect frame, struct settings* settings) {
 -  CGContextSaveGState(border->context);
--  border->needs_redraw = false;
-+static void border_draw_content(struct border* border, CGContextRef context, CGRect frame, struct settings* settings) {
-+  CGContextSaveGState(context);
-   struct color_style color_style = border->focused
-                                    ? settings->active_window
-                                    : settings->inactive_window;
- 
-   CGGradientRef gradient = NULL;
-   CGPoint gradient_dir[2];
-   if (color_style.stype == COLOR_STYLE_SOLID
-      || color_style.stype == COLOR_STYLE_GLOW) {
-     bool glow = color_style.stype == COLOR_STYLE_GLOW;
+   border->needs_redraw = false;
+-  struct color_style color_style = border->focused
+-                                   ? settings->active_window
+-                                   : settings->inactive_window;
+-
+-  CGGradientRef gradient = NULL;
+-  CGPoint gradient_dir[2];
+-  if (color_style.stype == COLOR_STYLE_SOLID
+-     || color_style.stype == COLOR_STYLE_GLOW) {
+-    bool glow = color_style.stype == COLOR_STYLE_GLOW;
 -    drawing_set_stroke_and_fill(border->context, color_style.color, glow);
-+    drawing_set_stroke_and_fill(context, color_style.color, glow);
-   } else if (color_style.stype == COLOR_STYLE_GRADIENT) {
-     CGAffineTransform trans = CGAffineTransformMakeScale(frame.size.width,
-                                                          frame.size.height);
-     gradient = drawing_create_gradient(&color_style.gradient,
-                                        trans,
-                                        gradient_dir          );
-   }
- 
--  CGContextSetLineWidth(border->context, settings->border_width);
--  CGContextClearRect(border->context, frame);
-+  CGContextSetLineWidth(context, settings->border_width);
-+  CGContextClearRect(context, frame);
- 
-   CGRect path_rect = border->drawing_bounds;
-   CGMutablePathRef inner_clip_path = CGPathCreateMutable();
-@@ -208,17 +247,17 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
-                                   CGRectInset(path_rect, 1.0, 1.0),
-                                   corner_radii_outset(border->radii, 1.f));
-   }
--  drawing_clip_between_rect_and_path(border->context, frame, inner_clip_path);
-+  drawing_clip_between_rect_and_path(context, frame, inner_clip_path);
- 
-   if (settings->border_style == BORDER_STYLE_SQUARE) {
-     if (color_style.stype == COLOR_STYLE_SOLID
-        || color_style.stype == COLOR_STYLE_GLOW) {
--      drawing_draw_square_with_inset(border->context,
-+      drawing_draw_square_with_inset(context,
-                                      path_rect,
-                                      -settings->border_width / 2.f);
-     }
-     else if (color_style.stype == COLOR_STYLE_GRADIENT) {
--      drawing_draw_square_gradient_with_inset(border->context,
-+      drawing_draw_square_gradient_with_inset(context,
-                                               gradient,
-                                               gradient_dir,
-                                               path_rect,
-@@ -231,61 +270,102 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
-                            : border->radii;
- 
-     if (settings->border_style == BORDER_STYLE_ROUND_UNIFORM) {
--      drawing_draw_rounded_rect_with_inset(border->context,
-+      drawing_draw_rounded_rect_with_inset(context,
-                                            path_rect,
-                                            corner_radius,
-                                            true            );
-     }
- 
-     if (color_style.stype == COLOR_STYLE_SOLID
-        || color_style.stype == COLOR_STYLE_GLOW) {
--      drawing_draw_rounded_rect_with_inset(border->context,
-+      drawing_draw_rounded_rect_with_inset(context,
-                                            path_rect,
-                                            corner_radius,
-                                            false           );
-     } else if (color_style.stype == COLOR_STYLE_GRADIENT) {
--      drawing_draw_rounded_gradient_with_inset(border->context,
-+      drawing_draw_rounded_gradient_with_inset(context,
-                                                gradient,
-                                                gradient_dir,
-                                                path_rect,
-                                                corner_radius  );
-     }
-   }
-   CGGradientRelease(gradient);
- 
-   if (settings->show_background && settings->border_order != 1) {
--    CGContextRestoreGState(border->context);
--    CGContextSaveGState(border->context);
-+    CGContextRestoreGState(context);
-+    CGContextSaveGState(context);
-     color_style = settings->background;
-     if (color_style.stype == COLOR_STYLE_SOLID
-        || color_style.stype == COLOR_STYLE_GLOW) {
--      drawing_draw_filled_path(border->context,
-+      drawing_draw_filled_path(context,
-                                inner_clip_path,
-                                color_style.color);
-     }
-   }
-   CFRelease(inner_clip_path);
--  CGContextFlush(border->context);
--  CGContextRestoreGState(border->context);
--  SLSFlushWindowContentRegion(border->cid, border->wid, NULL);
--  SLSWindowThaw(border->cid, border->wid);
-+  CGContextFlush(context);
-+  CGContextRestoreGState(context);
- }
- 
--void border_create_window(struct border* border, CGRect frame, bool unmanaged, bool hidpi) {
-+// Draws the part of the full border frame that is covered by `piece` into a
-+// context whose origin is the bottom left corner of that piece.
-+static void border_draw_piece(struct border* border, CGContextRef context, CGRect frame, CGRect piece, struct settings* settings) {
-+  // Pieces are top-left based, the context is bottom-left based: shift the
-+  // full border drawing such that this context shows its slice of it.
-+  CGContextTranslateCTM(context,
-+                        -piece.origin.x,
-+                        -(frame.size.height
-+                          - piece.origin.y
-+                          - piece.size.height));
-+  border_draw_content(border, context, frame, settings);
-+}
-+
-+static void border_draw(struct border* border, CGRect frame, struct settings* settings) {
-+  border->needs_redraw = false;
+-  } else if (color_style.stype == COLOR_STYLE_GRADIENT) {
+-    CGAffineTransform trans = CGAffineTransformMakeScale(frame.size.width,
+-                                                         frame.size.height);
+-    gradient = drawing_create_gradient(&color_style.gradient,
+-                                       trans,
+-                                       gradient_dir          );
++  struct border_paint paint = border_prepare_paint(border, frame, settings);
 +  for (int i = 0; i < border->num_pieces; i++) {
 +    uint32_t wid = border->wids[i];
 +    // The drawing context is only kept alive while drawing: holding it keeps
@@ -212,14 +84,98 @@ index 0d4f8ab..72cbe90 100644
 +    CGContextRef context = SLWindowContextCreate(border->cid, wid, NULL);
 +    if (context) {
 +      CGContextSetInterpolationQuality(context, kCGInterpolationNone);
-+      border_draw_piece(border, context, frame, border->pieces[i], settings);
++      border_draw_piece(context, frame, border->pieces[i], &paint, settings);
 +      CGContextRelease(context);
 +      SLSFlushWindowContentRegion(border->cid, wid, NULL);
 +    }
 +    SLSWindowThaw(border->cid, wid);
-+  }
-+}
-+
+   }
+-
+-  CGContextSetLineWidth(border->context, settings->border_width);
+-  CGContextClearRect(border->context, frame);
+-
+-  CGRect path_rect = border->drawing_bounds;
+-  CGMutablePathRef inner_clip_path = CGPathCreateMutable();
+-  if (settings->border_style == BORDER_STYLE_SQUARE
+-      && settings->border_order == BORDER_ORDER_ABOVE
+-      && settings->border_width >= BORDER_TSMW) {
+-    // Inset the frame to overlap the rounding of macOS windows to create a
+-    // truly square border
+-    path_rect = CGRectInset(border->drawing_bounds,
+-                            BORDER_TSMN,
+-                            BORDER_TSMN            );
+-
+-    CGPathAddRect(inner_clip_path, NULL, path_rect);
+-  } else {
+-    drawing_path_add_rounded_rect(inner_clip_path,
+-                                  CGRectInset(path_rect, 1.0, 1.0),
+-                                  corner_radii_outset(border->radii, 1.f));
+-  }
+-  drawing_clip_between_rect_and_path(border->context, frame, inner_clip_path);
+-
+-  if (settings->border_style == BORDER_STYLE_SQUARE) {
+-    if (color_style.stype == COLOR_STYLE_SOLID
+-       || color_style.stype == COLOR_STYLE_GLOW) {
+-      drawing_draw_square_with_inset(border->context,
+-                                     path_rect,
+-                                     -settings->border_width / 2.f);
+-    }
+-    else if (color_style.stype == COLOR_STYLE_GRADIENT) {
+-      drawing_draw_square_gradient_with_inset(border->context,
+-                                              gradient,
+-                                              gradient_dir,
+-                                              path_rect,
+-                                              -settings->border_width / 2.f);
+-    }
+-  } else {
+-    struct corner_radii corner_radius
+-                         = settings->border_style == BORDER_STYLE_ROUND_UNIFORM
+-                           ? corner_radii_uniform(9.0)
+-                           : border->radii;
+-
+-    if (settings->border_style == BORDER_STYLE_ROUND_UNIFORM) {
+-      drawing_draw_rounded_rect_with_inset(border->context,
+-                                           path_rect,
+-                                           corner_radius,
+-                                           true            );
+-    }
+-
+-    if (color_style.stype == COLOR_STYLE_SOLID
+-       || color_style.stype == COLOR_STYLE_GLOW) {
+-      drawing_draw_rounded_rect_with_inset(border->context,
+-                                           path_rect,
+-                                           corner_radius,
+-                                           false           );
+-    } else if (color_style.stype == COLOR_STYLE_GRADIENT) {
+-      drawing_draw_rounded_gradient_with_inset(border->context,
+-                                               gradient,
+-                                               gradient_dir,
+-                                               path_rect,
+-                                               corner_radius  );
+-    }
+-  }
+-  CGGradientRelease(gradient);
+-
+-  if (settings->show_background && settings->border_order != 1) {
+-    CGContextRestoreGState(border->context);
+-    CGContextSaveGState(border->context);
+-    color_style = settings->background;
+-    if (color_style.stype == COLOR_STYLE_SOLID
+-       || color_style.stype == COLOR_STYLE_GLOW) {
+-      drawing_draw_filled_path(border->context,
+-                               inner_clip_path,
+-                               color_style.color);
+-    }
+-  }
+-  CFRelease(inner_clip_path);
+-  CGContextFlush(border->context);
+-  CGContextRestoreGState(border->context);
+-  SLSFlushWindowContentRegion(border->cid, border->wid, NULL);
+-  SLSWindowThaw(border->cid, border->wid);
++  border_release_paint(&paint);
+ }
+ 
+-void border_create_window(struct border* border, CGRect frame, bool unmanaged, bool hidpi) {
 +static void border_create_windows(struct border* border, CGRect frame, CGRect* pieces, int count, bool unmanaged, bool hidpi) {
    pthread_mutex_lock(&border->mutex);
    int cid = border->cid;
@@ -257,8 +213,8 @@ index 0d4f8ab..72cbe90 100644
  void border_update_internal(struct border* border, struct settings* settings) {
    if (border->external_proxy_wid || g_mission_control_active) return;
  
-@@ -308,47 +388,71 @@ void border_update_internal(struct border* border, struct settings* settings) {
-   int level = window_level(cid, border->target_wid);
+@@ -223,47 +155,71 @@ void border_update_internal(struct border* border, struct settings* settings) {
+   int level = target.level;
    int sub_level = window_sub_level(cid, border->target_wid);
  
 -  if (!border->wid) {
@@ -353,7 +309,7 @@ index 0d4f8ab..72cbe90 100644
    border_order_window(border, transaction, settings->border_order);
    SLSTransactionCommit(transaction, 0);
    CFRelease(transaction);
-@@ -361,8 +465,10 @@ void border_update_internal(struct border* border, struct settings* settings) {
+@@ -276,8 +232,10 @@ void border_update_internal(struct border* border, struct settings* settings) {
      clear_tags |= (1ULL << 45);
    }
  
@@ -366,7 +322,7 @@ index 0d4f8ab..72cbe90 100644
  
    if (disabled_update) SLSReenableUpdate(cid);
  }
-@@ -446,14 +552,18 @@ void border_move(struct border* border) {
+@@ -362,14 +320,18 @@ void border_move(struct border* border) {
                              - settings->border_width
                              - BORDER_PADDING          };
  
@@ -388,7 +344,7 @@ index 0d4f8ab..72cbe90 100644
      pthread_mutex_unlock(&border->mutex);
    });
  }
-@@ -465,7 +575,7 @@ void border_update(struct border* border, bool try_async) {
+@@ -381,7 +343,7 @@ void border_update(struct border* border, bool try_async) {
    pthread_mutex_unlock(&border->mutex);
    return;
  
@@ -397,7 +353,7 @@ index 0d4f8ab..72cbe90 100644
      border_update_internal(border, settings);
      pthread_mutex_unlock(&border->mutex);
      return;
-@@ -487,13 +597,15 @@ void border_update(struct border* border, bool try_async) {
+@@ -403,13 +365,15 @@ void border_update(struct border* border, bool try_async) {
  
  void border_hide(struct border* border) {
    pthread_mutex_lock(&border->mutex);
@@ -418,7 +374,7 @@ index 0d4f8ab..72cbe90 100644
        SLSTransactionCommit(transaction, 0);
        CFRelease(transaction);
      }
-@@ -511,7 +623,7 @@ void border_unhide(struct border* border) {
+@@ -427,7 +391,7 @@ void border_unhide(struct border* border) {
      return;
    }
  
@@ -469,6 +425,161 @@ index 653c441..d036f81 100644
  
    struct animation animation;
    struct event_buffer event_buffer;
+diff --git a/src/misc/border_strips.h b/src/misc/border_strips.h
+new file mode 100644
+index 0000000..553d0a6
+--- /dev/null
++++ b/src/misc/border_strips.h
+@@ -0,0 +1,149 @@
++#pragma once
++#include "../border.h"
++
++// Splits the (origin zero) border frame into the pieces that actually need
++// pixels. Everything drawn lies outside the target window's rounded outline,
++// so only a ring of thickness `offset + corner radius` has to be backed.
++static int border_layout_pieces(struct border* border, CGRect frame, struct settings* settings, CGRect pieces[BORDER_MAX_PIECES]) {
++  float offset = settings->border_width + BORDER_PADDING;
++  float radius = fmaxf(border->radius, border->inner_radius);
++  radius = fmaxf(radius, fmaxf(border->radii.bottom_left, border->radii.bottom_right));
++  float t = ceilf(offset + fmaxf(radius, fmaxf(9.f, BORDER_TSMN)) + 2.f);
++  float w = frame.size.width;
++  float h = frame.size.height;
++
++  // Fractional frame sizes (e.g. width=13.3) would put the pieces on a
++  // different pixel grid than the full window: keep a single window there.
++  // Clipping a stroke of at most one pixel changes Quartz coverage along
++  // the entire straight edge, even when the strip origin is integral.
++  if (border->is_proxy
++      || settings->border_width * (settings->hidpi ? 2.f : 1.f) <= 1.f
++      || settings->show_background
++      || w != floorf(w)
++      || h != floorf(h)
++      || w <= 2.f * t
++      || h <= 2.f * t + 1.f) {
++    pieces[0] = frame;
++    return 1;
++  }
++
++  // Piece origins are kept on whole points, such that every piece samples
++  // the exact same pixel grid as a single full-size window would.
++  float right = floorf(w - t);
++  float bottom = floorf(h - t);
++  pieces[0] = CGRectMake(0, 0, w, t);                         // top
++  pieces[1] = CGRectMake(0, bottom, w, h - bottom);           // bottom
++  pieces[2] = CGRectMake(0, t, t, bottom - t);                // left
++  pieces[3] = CGRectMake(right, t, w - right, bottom - t);    // right
++  return 4;
++}
++
++// Build the geometry and gradient once per redraw, not once per backing
++// window. Nothing is retained between frames or across setting changes.
++struct border_paint {
++  struct color_style color;
++  CGPathRef inner;
++  CGPathRef clip;
++  CGPathRef outline;
++  CGGradientRef gradient;
++  CGPoint direction[2];
++};
++
++static struct border_paint border_prepare_paint(struct border* border, CGRect frame, struct settings* settings) {
++  struct border_paint paint = {
++    .color = border->focused ? settings->active_window : settings->inactive_window
++  };
++
++  // A transparent solid still has to erase the previous frame. A glow may
++  // cast an opaque shadow, and a background may fill the interior.
++  if (paint.color.stype == COLOR_STYLE_SOLID && !(paint.color.color >> 24)
++      && !settings->show_background) return paint;
++
++  if (paint.color.stype == COLOR_STYLE_GRADIENT) {
++    CGAffineTransform scale = CGAffineTransformMakeScale(frame.size.width, frame.size.height);
++    paint.gradient = drawing_create_gradient(&paint.color.gradient, scale, paint.direction);
++  }
++
++  bool square = settings->border_style == BORDER_STYLE_SQUARE;
++  CGRect bounds = border->drawing_bounds;
++  CGMutablePathRef inner = CGPathCreateMutable();
++  if (square && settings->border_order == BORDER_ORDER_ABOVE && settings->border_width >= BORDER_TSMW) {
++    bounds = CGRectInset(bounds, BORDER_TSMN, BORDER_TSMN);
++    CGPathAddRect(inner, NULL, bounds);
++  } else {
++    drawing_path_add_rounded_rect(inner, CGRectInset(bounds, 1.0, 1.0),
++                                  corner_radii_outset(border->radii, 1.f));
++  }
++  paint.inner = inner;
++
++  CGMutablePathRef clip = CGPathCreateMutable();
++  CGPathAddRect(clip, NULL, frame);
++  CGPathAddPath(clip, NULL, inner);
++  paint.clip = clip;
++
++  if (square) {
++    float inset = -settings->border_width / 2.f;
++    paint.outline = CGPathCreateWithRect(CGRectInset(bounds, inset, inset), NULL);
++  } else {
++    CGMutablePathRef outline = CGPathCreateMutable();
++    struct corner_radii radii = settings->border_style == BORDER_STYLE_ROUND_UNIFORM
++                               ? corner_radii_uniform(9.f) : border->radii;
++    drawing_path_add_rounded_rect(outline, bounds, radii);
++    paint.outline = outline;
++  }
++  return paint;
++}
++
++static void border_release_paint(struct border_paint* paint) {
++  if (!paint->outline) return;
++  CGPathRelease(paint->outline);
++  CGPathRelease(paint->inner);
++  CGPathRelease(paint->clip);
++  CGGradientRelease(paint->gradient);
++}
++
++static void border_paint_outline(CGContextRef context, struct border_paint* paint, struct settings* settings) {
++  if (!paint->gradient) {
++    drawing_set_stroke_and_fill(context, paint->color.color, paint->color.stype == COLOR_STYLE_GLOW);
++  }
++  CGContextSetLineWidth(context, settings->border_width);
++  CGContextAddPath(context, paint->clip);
++  CGContextEOClip(context);
++
++  if (settings->border_style == BORDER_STYLE_ROUND_UNIFORM) {
++    CGContextAddPath(context, paint->outline);
++    CGContextFillPath(context);
++  }
++
++  CGContextAddPath(context, paint->outline);
++  bool square = settings->border_style == BORDER_STYLE_SQUARE;
++  if (paint->gradient) {
++    if (!square) CGContextReplacePathWithStrokedPath(context);
++    CGContextClip(context);
++    CGContextDrawLinearGradient(context, paint->gradient, paint->direction[0], paint->direction[1], 0);
++  } else if (square) {
++    CGContextFillPath(context);
++  } else {
++    CGContextStrokePath(context);
++  }
++}
++
++static void border_draw_piece(CGContextRef context, CGRect frame, CGRect piece,
++                              struct border_paint* paint, struct settings* settings) {
++  CGContextSaveGState(context);
++  // Window origins are top-left; CoreGraphics origins are bottom-left.
++  CGContextTranslateCTM(context, -piece.origin.x, CGRectGetMaxY(piece) - frame.size.height);
++  CGContextClearRect(context, frame);
++  if (paint->outline) {
++    CGContextSaveGState(context);
++    border_paint_outline(context, paint, settings);
++    CGContextRestoreGState(context);
++
++    if (settings->show_background && settings->border_order != BORDER_ORDER_ABOVE
++        && (settings->background.stype == COLOR_STYLE_SOLID || settings->background.stype == COLOR_STYLE_GLOW)) {
++      drawing_draw_filled_path(context, paint->inner, settings->background.color);
++    }
++  }
++  CGContextFlush(context);
++  CGContextRestoreGState(context);
++}
 diff --git a/src/misc/yabai.h b/src/misc/yabai.h
 index 33e3610..2485aa7 100644
 --- a/src/misc/yabai.h

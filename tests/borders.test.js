@@ -180,6 +180,15 @@ if (process.platform === 'darwin') {
     }
   });
 
+  property('borders-inactive-transparent-solid-clears-every-surface', tc => {
+    const [scale, ...settings] = drawRender(tc, true);
+    const style = tc.draw(g.sampledFrom(['r', 'u', 's']));
+    const [raster] = observe('render', scale, style, 'i', settings);
+    assert.equal(raster.ink, 0);
+    assert.equal(raster.rgbaDiff, 0, JSON.stringify(raster));
+    assert.equal(raster.tileDiff, 0, JSON.stringify(raster));
+  });
+
   test('borders-strips-replay-raster-differences', t => {
     for (const [paint, scale, stroke, radius, height] of [
       ['h', 1, 0.25, 5.25, 152], ['gl', 1, 0.25, 2, 152], ['gl', 2, 4, 4, 271],
@@ -208,6 +217,10 @@ if (process.platform === 'darwin') {
     assert.equal(raster.pieces, 4);
     assert.equal(raster.unbackedInk, 0, JSON.stringify(raster));
     assert.equal(raster.rgbaDiff, 0, JSON.stringify(raster));
+  });
+
+  test('borders-moves-read-only-radius-and-proxies-keep-their-own', () => {
+    assert.deepEqual(observe('target'), [[11, 0, 7]]);
   });
 
   const uniform = value => Array(4).fill(value);

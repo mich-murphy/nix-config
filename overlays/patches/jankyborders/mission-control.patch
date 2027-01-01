@@ -1,4 +1,4 @@
-From 15dc6e53723b4953b00ea99bb546a1bd890797cf Mon Sep 17 00:00:00 2001
+From e29c9c85dfb7253fd0ed89a953581492edaed651 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 16 Nov 2026 17:41:01 +1100
 Subject: [PATCH] hide borders while Mission Control is shown on macOS 27
@@ -16,18 +16,18 @@ Based on andrewcincotta/JankyBorders@0017b53.
  create mode 100644 src/misc/mission_control.h
 
 diff --git a/src/border.c b/src/border.c
-index bb15511..f2b57e9 100644
+index ccbcfc9..e58fd69 100644
 --- a/src/border.c
 +++ b/src/border.c
-@@ -6,6 +6,7 @@
+@@ -7,6 +7,7 @@
  #include <time.h>
  
  extern struct settings g_settings;
 +extern bool g_mission_control_active;
  
- // Loaded via dlsym in main.c
- extern CGError (*JBSLSDisplayGetCornerRadii)(uint32_t, double*, double*, double*, double*);
-@@ -269,7 +270,7 @@ void border_create_window(struct border* border, CGRect frame, bool unmanaged, b
+ struct settings* border_get_settings(struct border* border) {
+   assert(pthread_main_np() != 0);
+@@ -182,7 +183,7 @@ void border_create_window(struct border* border, CGRect frame, bool unmanaged, b
  }
  
  void border_update_internal(struct border* border, struct settings* settings) {
@@ -35,8 +35,8 @@ index bb15511..f2b57e9 100644
 +  if (border->external_proxy_wid || g_mission_control_active) return;
  
    int cid = border->cid;
-   CGRect frame;
-@@ -489,6 +490,7 @@ void border_hide(struct border* border) {
+   enum target_query mode = border->is_proxy ? TARGET_PROXY : TARGET_UPDATE;
+@@ -404,6 +405,7 @@ void border_hide(struct border* border) {
  void border_unhide(struct border* border) {
    pthread_mutex_lock(&border->mutex);
    if (border->too_small
