@@ -1,17 +1,31 @@
-From 9d0f33892d32dcd61fba636730d8074a05426938 Mon Sep 17 00:00:00 2001
-From: mich-murphy <github@elmurphy.com>
-Date: Fri, 11 Dec 2026 14:49:40 +1100
-Subject: [PATCH] fix(test): wait for colouring in look tests and find git/cat
- off inherited PATH
+From 2dcf3497df4d1dadbf1ca9a8a87c325a67c2d12c Mon Sep 17 00:00:00 2001
+From: mich-murphy <83620229+mich-murphy@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 21:41:46 +1100
+Subject: [PATCH] fix(test): isolate Grok transcripts and wait for syntax
+ colouring
 
-Both background tests in look.rs asserted fg == Color::Reset on a Python context line, which only held while syntax colouring was still running (Progress::Coloring). They now wait for Progress::Ready before inspecting the frame and check that syntax colouring painted RGB foregrounds while every cell keeps Color::Reset for its background.
+Two Grok fixtures have six lines and race on the same updates.jsonl. Give each test thread its own temporary home.
 
-In rex_hc_review.rs, plannotator() hardcoded PATH to <fake>:/usr/bin:/bin, which fails in Linux Nix sandboxes where git (and cat, used by the fake rex script) live in the Nix store instead of /usr/bin. It now keeps the fakes first, adds the directories of git and cat from the inherited PATH, and falls back to /usr/bin:/bin.
+A Python line only has reset foregrounds while colouring is pending. Check the finished RGB foreground and the unchanged terminal background together.
 ---
+ .../tests/grok/updates.rs                     |  3 +-
  .../plannotator-tui/src/review/tests/look.rs  | 35 ++++++++++++++-----
- crates/plannotator-tui/tests/rex_hc_review.rs | 29 ++++++++++++++-
- 2 files changed, 55 insertions(+), 9 deletions(-)
+ 2 files changed, 28 insertions(+), 10 deletions(-)
 
+diff --git a/crates/plannotator-tui-hosts/tests/grok/updates.rs b/crates/plannotator-tui-hosts/tests/grok/updates.rs
+index f84b139..10c8a40 100644
+--- a/crates/plannotator-tui-hosts/tests/grok/updates.rs
++++ b/crates/plannotator-tui-hosts/tests/grok/updates.rs
+@@ -32,8 +32,7 @@ fn replies_come_with_their_prompts_and_without_thinking_tools_or_rewound_turns()
+ }
+ 
+ fn read(lines: &[&str]) -> Vec<(String, Option<String>)> {
+-    let dir = std::env::temp_dir().join(format!("grok lines {}-{}", std::process::id(), lines.len()));
+-    std::fs::create_dir_all(&dir).expect("dir");
++    let dir = super::temp_home(&format!("lines {:?}", std::thread::current().id()));
+     let path = dir.join("updates.jsonl");
+     std::fs::write(&path, lines.join("\n")).expect("updates");
+     let read = replies(grok::messages(&path, 25).expect("read"));
 diff --git a/crates/plannotator-tui/src/review/tests/look.rs b/crates/plannotator-tui/src/review/tests/look.rs
 index 522f56d..4c872e9 100644
 --- a/crates/plannotator-tui/src/review/tests/look.rs
@@ -89,57 +103,3 @@ index 522f56d..4c872e9 100644
      let footer = rows.len() - 3;
      let below = rows.iter().position(|r| text(r).contains("print(add(1, 2))")).expect("last line") + 1;
      assert!(below < footer, "the file is shorter than the screen");
-diff --git a/crates/plannotator-tui/tests/rex_hc_review.rs b/crates/plannotator-tui/tests/rex_hc_review.rs
-index 2c62432..49df840 100644
---- a/crates/plannotator-tui/tests/rex_hc_review.rs
-+++ b/crates/plannotator-tui/tests/rex_hc_review.rs
-@@ -5,6 +5,8 @@
- #![cfg(unix)]
- #![allow(clippy::expect_used, reason = "tests assert by panicking")]
- 
-+use std::ffi::OsString;
-+use std::os::unix::fs::PermissionsExt as _;
- use std::path::{Path, PathBuf};
- use std::process::{Command, Output, Stdio};
- 
-@@ -78,6 +80,31 @@ fn repo(root: &Path) -> PathBuf {
-     repo
- }
- 
-+/// The directory of `tool` on the inherited `PATH`.
-+fn tool_dir(tool: &str) -> Option<PathBuf> {
-+    let paths = std::env::var_os("PATH")?;
-+    std::env::split_paths(&paths).find(|dir| {
-+        std::fs::metadata(dir.join(tool))
-+            .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-+    })
-+}
-+
-+/// Fakes first, then the directories of `git` and `cat` from the inherited `PATH` (for sandboxes
-+/// where neither lives in `/usr/bin`), then `/usr/bin:/bin`.
-+fn test_path(fake: &Path) -> OsString {
-+    let mut dirs = vec![fake.to_path_buf()];
-+    for dir in tool_dir("git")
-+        .into_iter()
-+        .chain(tool_dir("cat"))
-+        .chain([PathBuf::from("/usr/bin"), PathBuf::from("/bin")])
-+    {
-+        if !dirs.contains(&dir) {
-+            dirs.push(dir);
-+        }
-+    }
-+    std::env::join_paths(dirs).expect("join PATH")
-+}
-+
- /// Run the binary with the fakes first on `PATH` and the agent working in `folder`.
- fn plannotator(root: &Path, fake: &Path, folder: &Path, args: &[&str]) -> Output {
-     command(root, fake, folder, args).output().expect("runs")
-@@ -90,7 +117,7 @@ fn command(root: &Path, fake: &Path, folder: &Path, args: &[&str]) -> Command {
-         .args(args)
-         .current_dir(root)
-         .stdin(Stdio::null())
--        .env("PATH", format!("{}:/usr/bin:/bin", fake.display()))
-+        .env("PATH", test_path(fake))
-         .env("FAKE_LOG", fake.join("calls.log"))
-         .env("FAKE_CWD", folder)
-         .env("REX_BIN_DIR", fake)

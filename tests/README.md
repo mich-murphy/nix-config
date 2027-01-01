@@ -1,6 +1,6 @@
 # Local configuration tests
 
-These tests check activation, rollback, module policies, and the CI scripts against small fixtures. They don't activate either host.
+These tests check activation, rollback, module policies, CI scripts and [patch properties](patches.md). They don't activate either host.
 
 ## Before you begin
 
@@ -27,7 +27,7 @@ node --test --test-name-pattern='^rollback-links$' activation.test.js
 CASES=1000 node --test ci.test.js
 ```
 
-Expect a nonzero exit from `settings-save-after-compare`: concurrent saves can still be lost for Claude Code and Pi. Fixed findings remain as regression tests. CI runs only `ci.test.js`, in the `check` job. The flake checks run none of this suite.
+Expect a nonzero exit from `settings-save-after-compare`: concurrent saves can still be lost for Claude Code and Pi. Fixed findings remain as regression tests. On macOS, the [border pixel checks](patches.md#jankyborders) require Xcode and the pinned JankyBorders source in the store. The CI `check` job runs only `ci.test.js`. The flake checks run the overlay guards and package checks, not the Node suite.
 
 Hegel uses the deterministic CI profile without a local example database. The default budget is 100 cases, or six for transitions that launch multiple real activations. `CASES` overrides both. Shrinking can take minutes, especially when each observation requires another Nix process.
 

@@ -180,6 +180,10 @@
           moshi-hook-version = pkgsFor.${system}.moshi-hook.tests.version;
           plannotator-tui-version = pkgsFor.${system}.plannotator-tui.tests.version;
           namespace-devbox-version = pkgsFor.${system}.namespace-devbox.tests.version;
+          overlay-guards = import ./checks/overlay-guards.nix {
+            inherit lib;
+            pkgs = pkgsFor.${system};
+          };
           nix-cache-config = import ./checks/nix-cache-config.nix {
             inherit lib self;
             pkgs = pkgsFor.${system};

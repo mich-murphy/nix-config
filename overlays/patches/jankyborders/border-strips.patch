@@ -1,4 +1,4 @@
-From be695744c8f631159dd981d0d62e7898d0defe88 Mon Sep 17 00:00:00 2001
+From 25bf47fd63f95a464428dba58b600c15af9493cf Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Tue, 22 Dec 2026 19:16:38 +1100
 Subject: [PATCH] back only the ring of a border, not the whole window
@@ -8,13 +8,13 @@ strips around the window and release the drawing context after each draw.
 
 Based on FelixKratz/JankyBorders#215 (bb6b8c8) by AnuchitO, without its tests.
 ---
- src/border.c     | 239 ++++++++++++++++++++++++++++++++++-------------
+ src/border.c     | 246 ++++++++++++++++++++++++++++++++++-------------
  src/border.h     |  12 ++-
  src/misc/yabai.h |  43 +++++----
- 3 files changed, 208 insertions(+), 86 deletions(-)
+ 3 files changed, 214 insertions(+), 87 deletions(-)
 
 diff --git a/src/border.c b/src/border.c
-index 0d4f8ab..72841dd 100644
+index 0d4f8ab..72cbe90 100644
 --- a/src/border.c
 +++ b/src/border.c
 @@ -110,7 +110,9 @@ static void border_order_window(struct border* border, CFTypeRef transaction, in
@@ -28,7 +28,7 @@ index 0d4f8ab..72841dd 100644
  }
  
  struct settings* border_get_settings(struct border* border) {
-@@ -121,10 +123,45 @@ struct settings* border_get_settings(struct border* border) {
+@@ -121,10 +123,48 @@ struct settings* border_get_settings(struct border* border) {
  }
  
  static void border_destroy_window(struct border* border) {
@@ -48,15 +48,18 @@ index 0d4f8ab..72841dd 100644
 +// so only a ring of thickness `offset + corner radius` has to be backed.
 +static int border_layout_pieces(struct border* border, CGRect frame, struct settings* settings, CGRect pieces[BORDER_MAX_PIECES]) {
 +  float offset = settings->border_width + BORDER_PADDING;
-+  float inward = fmaxf(fmaxf(border->radius, border->inner_radius),
-+                       fmaxf(9.f, BORDER_TSMN                    )) + 2.f;
-+  float t = ceilf(offset + inward);
++  float radius = fmaxf(border->radius, border->inner_radius);
++  radius = fmaxf(radius, fmaxf(border->radii.bottom_left, border->radii.bottom_right));
++  float t = ceilf(offset + fmaxf(radius, fmaxf(9.f, BORDER_TSMN)) + 2.f);
 +  float w = frame.size.width;
 +  float h = frame.size.height;
 +
 +  // Fractional frame sizes (e.g. width=13.3) would put the pieces on a
 +  // different pixel grid than the full window: keep a single window there.
++  // Clipping a stroke of at most one pixel changes Quartz coverage along
++  // the entire straight edge, even when the strip origin is integral.
 +  if (border->is_proxy
++      || settings->border_width * (settings->hidpi ? 2.f : 1.f) <= 1.f
 +      || settings->show_background
 +      || w != floorf(w)
 +      || h != floorf(h)
@@ -78,7 +81,7 @@ index 0d4f8ab..72841dd 100644
  }
  
  static bool border_check_too_small(struct border* border, CGRect window_frame) {
-@@ -167,29 +204,28 @@ static bool border_calculate_bounds(struct border* border, CGRect* frame, struct
+@@ -167,29 +207,28 @@ static bool border_calculate_bounds(struct border* border, CGRect* frame, struct
    return true;
  }
  
@@ -113,7 +116,7 @@ index 0d4f8ab..72841dd 100644
  
    CGRect path_rect = border->drawing_bounds;
    CGMutablePathRef inner_clip_path = CGPathCreateMutable();
-@@ -208,17 +244,17 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
+@@ -208,17 +247,17 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
                                    CGRectInset(path_rect, 1.0, 1.0),
                                    corner_radii_outset(border->radii, 1.f));
    }
@@ -134,7 +137,7 @@ index 0d4f8ab..72841dd 100644
                                                gradient,
                                                gradient_dir,
                                                path_rect,
-@@ -231,61 +267,102 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
+@@ -231,61 +270,102 @@ static void border_draw(struct border* border, CGRect frame, struct settings* se
                             : border->radii;
  
      if (settings->border_style == BORDER_STYLE_ROUND_UNIFORM) {
@@ -254,7 +257,7 @@ index 0d4f8ab..72841dd 100644
  void border_update_internal(struct border* border, struct settings* settings) {
    if (border->external_proxy_wid || g_mission_control_active) return;
  
-@@ -308,47 +385,69 @@ void border_update_internal(struct border* border, struct settings* settings) {
+@@ -308,47 +388,71 @@ void border_update_internal(struct border* border, struct settings* settings) {
    int level = window_level(cid, border->target_wid);
    int sub_level = window_sub_level(cid, border->target_wid);
  
@@ -280,7 +283,10 @@ index 0d4f8ab..72841dd 100644
    }
  
    bool disabled_update = false;
-   if (!CGRectEqualToRect(frame, border->frame)) {
+-  if (!CGRectEqualToRect(frame, border->frame)) {
++  // The top piece carries the strip thickness, which can change on a move.
++  if (!CGRectEqualToRect(frame, border->frame)
++      || !CGRectEqualToRect(pieces[0], border->pieces[0])) {
      disabled_update = true;
      SLSDisableUpdate(cid);
  
@@ -347,7 +353,7 @@ index 0d4f8ab..72841dd 100644
    border_order_window(border, transaction, settings->border_order);
    SLSTransactionCommit(transaction, 0);
    CFRelease(transaction);
-@@ -361,8 +460,10 @@ void border_update_internal(struct border* border, struct settings* settings) {
+@@ -361,8 +465,10 @@ void border_update_internal(struct border* border, struct settings* settings) {
      clear_tags |= (1ULL << 45);
    }
  
@@ -360,7 +366,7 @@ index 0d4f8ab..72841dd 100644
  
    if (disabled_update) SLSReenableUpdate(cid);
  }
-@@ -446,14 +547,18 @@ void border_move(struct border* border) {
+@@ -446,14 +552,18 @@ void border_move(struct border* border) {
                              - settings->border_width
                              - BORDER_PADDING          };
  
@@ -382,7 +388,7 @@ index 0d4f8ab..72841dd 100644
      pthread_mutex_unlock(&border->mutex);
    });
  }
-@@ -465,7 +570,7 @@ void border_update(struct border* border, bool try_async) {
+@@ -465,7 +575,7 @@ void border_update(struct border* border, bool try_async) {
    pthread_mutex_unlock(&border->mutex);
    return;
  
@@ -391,7 +397,7 @@ index 0d4f8ab..72841dd 100644
      border_update_internal(border, settings);
      pthread_mutex_unlock(&border->mutex);
      return;
-@@ -487,13 +592,15 @@ void border_update(struct border* border, bool try_async) {
+@@ -487,13 +597,15 @@ void border_update(struct border* border, bool try_async) {
  
  void border_hide(struct border* border) {
    pthread_mutex_lock(&border->mutex);
@@ -412,7 +418,7 @@ index 0d4f8ab..72841dd 100644
        SLSTransactionCommit(transaction, 0);
        CFRelease(transaction);
      }
-@@ -511,7 +618,7 @@ void border_unhide(struct border* border) {
+@@ -511,7 +623,7 @@ void border_unhide(struct border* border) {
      return;
    }
  

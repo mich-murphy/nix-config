@@ -6,7 +6,7 @@
     "test": "node --test *.test.js"
   },
   "devDependencies": {
-    "@hegeldev/hegel": "0.6.6",
+    "@hegeldev/hegel": "0.6.11",
     "yaml": "2.9.1"
   }
 }

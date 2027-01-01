@@ -1,35 +1,19 @@
-From bc0b1adfa0564f9e84cd9755d0afc207d373d26d Mon Sep 17 00:00:00 2001
+From e7f3fd864584dbca0df580c8421f0dd3abffe329 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 30 Nov 2026 13:25:56 +1100
 Subject: [PATCH] feat(theme): colour roles for code blocks, links and quotes
 
 Links and block quotes had fixed colours, and code blocks shared the code role with inline code. [colors] code-block, link and quote now set them; code-block follows code when unset, so nothing changes unless they are set.
 ---
- README.md                                   |  3 ++
  crates/plannotator-tui/src/config.rs        | 13 ++++++++
  crates/plannotator-tui/src/layout.rs        | 10 +++---
  crates/plannotator-tui/src/layout/nested.rs |  2 +-
  crates/plannotator-tui/src/layout/tests.rs  | 18 ++++++++++
  crates/plannotator-tui/src/theme.rs         | 37 +++++++++++++++++++++
- docs/decisions.md                           | 10 ++++++
- 7 files changed, 88 insertions(+), 5 deletions(-)
+ 5 files changed, 75 insertions(+), 5 deletions(-)
 
-diff --git a/README.md b/README.md
-index 0659852..2d00d5f 100644
---- a/README.md
-+++ b/README.md
-@@ -632,6 +632,9 @@ # ~/.config/plannotator-tui/config.toml
- code-function = "blue"
- code-type = "cyan"       # 30 on light
- code-comment = "dark-gray"  # comments (italic), the bar beside code and its language label
-+code-block = "light-yellow"  # every line of a code block under the roles above; follows code
-+link = "blue"            # links, always underlined
-+quote = "green"          # block quotes, always italic
- search = "24"            # every match of a document search
- search-current = "208"   # the match the cursor is on (black text by default); 214 on light
- ```
 diff --git a/crates/plannotator-tui/src/config.rs b/crates/plannotator-tui/src/config.rs
-index 3a5ad79..4b7469d 100644
+index e7cf357..9c5006f 100644
 --- a/crates/plannotator-tui/src/config.rs
 +++ b/crates/plannotator-tui/src/config.rs
 @@ -552,6 +552,19 @@ fn colors_are_read_by_role_and_roundtrip() {
@@ -53,19 +37,19 @@ index 3a5ad79..4b7469d 100644
      fn a_color_may_be_a_bare_index() {
          let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/layout.rs b/crates/plannotator-tui/src/layout.rs
-index d6cab53..7d53971 100644
+index 8fd2808..7d1ecda 100644
 --- a/crates/plannotator-tui/src/layout.rs
 +++ b/crates/plannotator-tui/src/layout.rs
-@@ -18,7 +18,7 @@
- use std::borrow::Cow;
+@@ -21,7 +21,7 @@
  use std::ops::Range;
+ use std::time::{Duration, Instant};
  
 -use ratatui::style::{Color, Modifier, Style};
 +use ratatui::style::{Modifier, Style};
  use ratatui::text::{Line, Text};
  use tui_markdown::{Options, StyleSheet};
  
-@@ -66,17 +66,19 @@ fn heading(&self, level: u8) -> Style {
+@@ -74,17 +74,19 @@ fn heading(&self, level: u8) -> Style {
      fn heading_marker(&self, _level: u8) -> &'static str {
          ""
      }
@@ -102,7 +86,7 @@ index 70edf92..c981814 100644
                  out.hangs.push(Hang { lead: lead + BAR_WIDTH, rest });
                  out.placed.push(placed);
 diff --git a/crates/plannotator-tui/src/layout/tests.rs b/crates/plannotator-tui/src/layout/tests.rs
-index c1fc241..e41c53e 100644
+index fdf5205..5b2abd1 100644
 --- a/crates/plannotator-tui/src/layout/tests.rs
 +++ b/crates/plannotator-tui/src/layout/tests.rs
 @@ -680,3 +680,21 @@ fn code_inside_a_list_or_quote_gets_the_bar_and_colours_without_fences() {
@@ -210,21 +194,3 @@ index 2a35627..1fd4bb3 100644
      #[test]
      fn the_dark_palette_is_unchanged() {
          assert_eq!(DARK.block_bg, Color::Indexed(236));
-diff --git a/docs/decisions.md b/docs/decisions.md
-index 0ce3783..39f12bd 100644
---- a/docs/decisions.md
-+++ b/docs/decisions.md
-@@ -702,3 +702,13 @@ ## 21. A review tells the terminal how to bring it back (2026-12-04)
- Out of scope: scroll and cursor position, resuming `last`, and carrying the delivery target
- across a restart. After a restart Send falls back to the deliver command, then the clipboard,
- and the agent picker can aim it again.
-+
-+## 22. Colour roles for code blocks, links and quotes (2026-11-30)
-+
-+Local patch, not upstream. Links and block quotes had fixed ANSI colours in `layout.rs`, and
-+`code` coloured inline code and code blocks alike, so a `[colors]` theme could not give
-+blocks the terminal's own colour while inline code stood out. `code-block`, `link` and
-+`quote` are now palette roles; links stay underlined and quotes italic. `code-block` is the
-+line colour of a top-level code block (`Styles::code` when no fences are drawn) and of
-+fenced code in a list or quote (`nested::restyle`). The `code-*` grammar roles sit on the
-+spans and win over it. Left unset, `code-block` follows `code`, so nothing changes.
