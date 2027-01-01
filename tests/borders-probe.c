@@ -161,6 +161,7 @@ static void layout(struct args *args) {
   border.inner_radius = number(args);
   border.is_proxy = number(args);
   settings.show_background = number(args);
+  settings.hidpi = number(args);
   CGRect pieces[BORDER_MAX_PIECES];
   int count = border_layout_pieces(&border, frame, &settings, pieces);
   for (int i = 0; i < count; i++) print_rect(pieces[i]);
@@ -172,22 +173,29 @@ static CGContextRef bitmap(size_t width, size_t height, int scale) {
                                           8, 0, space, kCGImageAlphaPremultipliedLast);
   CGColorSpaceRelease(space);
   assert(ctx);
+  CGContextSetInterpolationQuality(ctx, kCGInterpolationNone);
   CGContextScaleCTM(ctx, scale, scale);
   return ctx;
 }
+
+extern void reference_draw(CGContextRef, CGRect, CGRect, struct corner_radii, struct settings *);
 
 static void render(struct args *args) {
   // Use the full and sliced production draw paths on the same pixel grid.
   struct border border = {0};
   struct settings settings = {0};
   int scale = number(args);
+  settings.hidpi = scale == 2;
+  settings.border_order = BORDER_ORDER_ABOVE;
   settings.border_style = *next(args);
   const char *color = next(args);
   settings.inactive_window = (struct color_style){ .stype = COLOR_STYLE_SOLID, .color = 0xffe8541b };
+  if (*color == 'a') settings.inactive_window.color = 0x80e8541b;
+  if (*color == 't') settings.inactive_window.color = 0xff7dcfff;
   if (*color == 'g') {
     settings.inactive_window.stype = COLOR_STYLE_GRADIENT;
     settings.inactive_window.gradient = (struct gradient){
-      color[1] == 'l' ? TL_TO_BR : TR_TO_BL, 0xffe8541b, 0xff1c81e8
+      color[1] == 'l' ? TL_TO_BR : TR_TO_BL, 0xffe8541b, color[2] ? 0x401c81e8 : 0xff1c81e8
     };
   } else if (*color == 'h') {
     settings.inactive_window.stype = COLOR_STYLE_GLOW;
@@ -205,28 +213,41 @@ static void render(struct args *args) {
                                             settings.border_width + BORDER_PADDING);
   int width = (int)frame.size.width * scale, height = (int)frame.size.height * scale;
   CGContextRef whole = bitmap(frame.size.width, frame.size.height, scale);
-  border_draw_content(&border, whole, frame, &settings);
+  reference_draw(whole, frame, border.drawing_bounds, border.radii, &settings);
 
   CGRect pieces[BORDER_MAX_PIECES];
   int count = border_layout_pieces(&border, frame, &settings, pieces);
   uint32_t *stitched = calloc((size_t)width * height, sizeof(*stitched));
   assert(stitched);
+  int tile_diff = 0;
   for (int i = 0; i < count; i++) {
     CGRect piece = pieces[i];
     CGContextRef part = bitmap(piece.size.width, piece.size.height, scale);
     border_draw_piece(&border, part, frame, piece, &settings);
+    // Hold the raster surface constant: Quartz can round differently after
+    // clipping. Map the top-left device pixel of the old renderer to this
+    // tile independently of the production piece transform.
+    CGContextRef expected = bitmap(piece.size.width, piece.size.height, scale);
+    CGContextTranslateCTM(expected, -CGRectGetMinX(piece), CGRectGetMaxY(piece) - CGRectGetMaxY(frame));
+    reference_draw(expected, frame, border.drawing_bounds, border.radii, &settings);
+    uint8_t *reference = CGBitmapContextGetData(expected);
     // CGBitmapContext data is row-major from the top. Stitch each strip
     // into the top-left coordinates returned by the layout function.
     uint8_t *rows = CGBitmapContextGetData(part);
     for (int row = 0; row < CGBitmapContextGetHeight(part); row++) {
+      uint32_t *actual = (uint32_t *)(rows + row * CGBitmapContextGetBytesPerRow(part));
+      uint32_t *want = (uint32_t *)(reference + row * CGBitmapContextGetBytesPerRow(expected));
+      for (int x = 0; x < CGBitmapContextGetWidth(part); x++) tile_diff += actual[x] != want[x];
       memcpy(stitched + ((int)piece.origin.y * scale + row) * width + (int)piece.origin.x * scale,
-             rows + row * CGBitmapContextGetBytesPerRow(part), piece.size.width * scale * sizeof(*stitched));
+             actual, piece.size.width * scale * sizeof(*stitched));
     }
+    CGContextRelease(expected);
     CGContextRelease(part);
   }
   uint8_t *rows = CGBitmapContextGetData(whole);
   int ink = 0, differences = 0, alpha_differences = 0, first_x = -1, first_y = -1;
   int unbacked_ink = 0, first_unbacked_x = -1, first_unbacked_y = -1, max_rgb_delta = 0;
+  int max_alpha_delta = 0, midline_diff = 0;
   unsigned first_full = 0, first_stitched = 0;
   for (int y = 0; y < height; y++) {
     uint32_t *whole_row = (uint32_t *)(rows + y * CGBitmapContextGetBytesPerRow(whole));
@@ -236,6 +257,7 @@ static void render(struct args *args) {
       if (alpha_a) ink++;
       if (a != b) {
         differences++;
+        if (x == width / 2 || y == height / 2) midline_diff++;
         for (int channel = 0; channel < 3; channel++) {
           int delta = abs(((uint8_t *)&a)[channel] - ((uint8_t *)&b)[channel]);
           if (delta > max_rgb_delta) max_rgb_delta = delta;
@@ -250,6 +272,8 @@ static void render(struct args *args) {
           first_unbacked_y = y;
         }
       }
+      int alpha_delta = abs(alpha_a - alpha_b);
+      if (alpha_delta > max_alpha_delta) max_alpha_delta = alpha_delta;
       if (alpha_a != alpha_b && alpha_differences++ == 0) {
         first_x = x;
         first_y = y;
@@ -259,9 +283,10 @@ static void render(struct args *args) {
     }
   }
   printf("{\"pieces\":%d,\"ink\":%d,\"rgbaDiff\":%d,\"alphaDiff\":%d,\"maxRgbDelta\":%d,"
+         "\"tileDiff\":%d,\"maxAlphaDelta\":%d,\"midlineDiff\":%d,"
          "\"firstAlphaDiff\":[%d,%d,%u,%u],\"unbackedInk\":%d,\"firstUnbacked\":[%d,%d]}\n",
          count, ink, differences, alpha_differences, max_rgb_delta,
-         first_x, first_y, first_full, first_stitched, unbacked_ink, first_unbacked_x, first_unbacked_y);
+         tile_diff, max_alpha_delta, midline_diff, first_x, first_y, first_full, first_stitched, unbacked_ink, first_unbacked_x, first_unbacked_y);
   free(stitched);
   CGContextRelease(whole);
 }

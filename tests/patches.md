@@ -52,11 +52,26 @@ The [upstream Mermaid renderer](https://github.com/plannotator/plannotator-tui/b
 | `borders-mission-control-visibility` | The first qualifying backdrop hides borders. Ignore unrelated windows, duplicate creates and false destruction on Space changes. | Generated notifications and recorded hide requests; confirm actual visibility on the desktop. |
 | `borders-restore-after-mission-control` | Restore and refocus once after the last live backdrop disappears, never after an intermediate removal. | The probe runs the delayed callback synchronously. Check rapid reentry and multiple Spaces live. |
 | `borders-attached-sheet-order` | Every strip goes below the backmost visible direct child. Below-parent order and proxy targets stay unchanged. | Generated front-to-back lists and order calls. Open two real sheets and close each in turn to check retargeting. |
-| `borders-strip-backing-and-pixels` | Four disjoint strips cover the perimeter with less backing. Proxies, background fill and fractional or small frames use one piece. No painted pixel may lie outside every piece. Compare the reassembled image against the full frame separately. | Generated layouts and offscreen bitmap comparisons, including a 50-point bottom corner at 2× |
+| `borders-strip-backing-and-pixels` | Four disjoint strips cover the perimeter with less backing. Use one piece for proxies, background fill, fractional or small frames and strokes of one physical pixel or less. Cover every painted pixel. Match the previous renderer byte for byte on each surface. | Generated layouts and offscreen bitmap comparisons, including a 50-point bottom corner at 2× |
 | `borders-strip-resource-lifecycle` | After moving or resizing, the active shapes match the layout. Release obsolete windows and draw contexts exactly once. | Requires window lifecycle instrumentation, including a move that changes only a corner radius. Not established by bitmap tests. |
 | `borders-proxy-handoff` | During a yabai animation only the proxy is visible. Mission Control must hide even an already-visible proxy; ending the animation must not reveal hidden borders. | Requires live animation and window-order observation. The probe checks proxy layout and order only. |
 
-**Known counterexamples:** Exact full-frame equivalence fails for some solid, glow and gradient inputs, including fractional strokes. The tests retain byte-for-byte comparisons. `rgbaDiff` counts different pixels; `alphaDiff` counts opacity differences. `unbackedInk` counts painted pixels outside every strip. A zero in the last field doesn't imply equal colors or identical antialiasing. These comparisons can make `npm test` exit nonzero on macOS.
+### How to interpret the bitmap comparisons
+
+The [original strip test](https://github.com/FelixKratz/JankyBorders/blob/bb6b8c8a3d6a612923f822768e60c234c2642212/tests/border_pieces_test.c) allows small channel differences. Even the [1.9.0 renderer](https://github.com/FelixKratz/JankyBorders/blob/v1.9.0/src/border.c#L58-L158) produces different bytes when CoreGraphics clips a gradient or translates an antialiased edge. Instead of adding a tolerance, the probe makes two comparisons:
+
+- **Same surface:** compile a [reference renderer](borders-reference.c) before applying the last patch. Draw the same scene into independently positioned, equally sized bitmaps. Every RGBA byte must match (`tileDiff = 0`).
+- **Full frame:** draw once without strips. Every painted pixel must have backing (`unbackedInk = 0`). Require exact full-frame matches for single surfaces and the 50-point corner regression. Check the center lines of round solid strokes for straight-edge changes. Keep reporting `rgbaDiff`, `alphaDiff` and peak channel differences for the reduced cases. A one-level gradient difference can occur even when the strip code changes no bytes relative to the reference on that surface.
+
+The [before and after crops](borders.webp) show two different bugs. A 50-point corner at 2× lost 113 pixels outside the strips. A 0.25-point stroke at 1× had backing but clipping changed opacity along both sides by up to 16/255. At exactly one physical pixel the change reached 2/255. Those thin strokes now use a full backing surface, trading memory for consistent edges. The [configured 3-point stroke at 2×](../modules/home/mac/window-management.nix#L21-L30) still uses strips on eligible windows.
+
+### Check the live desktop after switching
+
+1. Open two tiled windows. Press Option-T to float one. Without resizing it, drag it from the center to each bottom corner, then to a second display if available. Check for gaps and seams at the bottom corners. Resize, minimize, restore and close it. Check that no border remains.
+2. In a new TextEdit document, press Command-S to open the Save sheet. Check that the border stays behind the sheet. Cancel it and change focus. Confirm that only the focused window has a cyan border. For an app with two attached panels, close the backmost one first and repeat.
+3. With two tiled windows, focus the left one and press Shift-Option-Right to swap them. Enter Mission Control during the move, exit, then immediately enter again. Verify that borders disappear throughout Mission Control and return only on the focused window after the last exit. If the swap isn't animated, this doesn't test the proxy handoff.
+
+The [shortcuts](../config/skhd/skhdrc) depend on skhd and yabai. Visual checks can't establish that each window or context was released exactly once.
 
 ## Overlay guards
 

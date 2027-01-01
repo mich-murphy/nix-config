@@ -27,24 +27,32 @@ if (process.platform === 'darwin') {
     cpSync(join(source, 'src'), src, { recursive: true });
     // Nix store permissions are read-only even on this disposable copy.
     run('chmod', ['-R', 'u+w', src]);
-    for (const patch of patches) {
+    const compile = (output, ...inputs) => run('xcrun', [
+      'clang', '-std=c99', '-O3', '-Wl,-dead_strip', '-I', src, ...inputs,
+      '-framework', 'CoreGraphics', '-framework', 'CoreFoundation', '-o', output,
+    ], { env: { ...process.env, TMPDIR: scratch } });
+    const reference = join(scratch, 'reference.dylib');
+    // The overlay guard requires border-strips.patch last. Export only the
+    // draw adapter so the two revisions cannot share border.c symbols.
+    for (const [index, patch] of patches.entries()) {
+      if (index === patches.length - 1) {
+        compile(reference, '-dynamiclib', '-Wl,-exported_symbol,_reference_draw',
+          fileURLToPath(new URL('borders-reference.c', import.meta.url)));
+      }
       run('/usr/bin/patch', ['-s', '-f', '-p1'], {
         input: patch, cwd: scratch, env: { ...process.env, TMPDIR: scratch },
       });
     }
     probe = join(scratch, 'probe');
-    run('xcrun', ['clang', '-std=c99', '-O3', '-Wl,-dead_strip', '-I', src, driver,
-      '-framework', 'CoreGraphics', '-framework', 'CoreFoundation', '-o', probe], {
-      env: { ...process.env, TMPDIR: scratch },
-    });
+    compile(probe, driver, reference);
   });
   after(() => { if (scratch) rmSync(scratch, { recursive: true, force: true }); });
 
   const observe = (operation, ...values) => run(probe, [operation, ...values.flat().map(value =>
     String(typeof value === 'boolean' ? Number(value) : value))], { cwd: scratch })
     .split('\n').filter(Boolean).map(line => JSON.parse(line));
-  const layout = (frame, shape, proxy = false, background = false) =>
-    observe('layout', frame, shape, proxy, background);
+  const layout = (frame, shape, proxy = false, background = false, scale = 1) =>
+    observe('layout', frame, shape, proxy, background, scale === 2);
   const shape = g.tuples(int(1, 96), int(0, 128), int(0, 128));
   const drawShape = tc => {
     const [width, radius, inner] = tc.draw(shape);
@@ -54,7 +62,11 @@ if (process.platform === 'darwin') {
   property('borders-strips-back-only-the-perimeter', tc => {
     const w = tc.draw(int(160, 8192));
     const h = tc.draw(int(160, 8192));
-    const pieces = layout([0, 0, w, h], drawShape(tc));
+    const scale = tc.draw(g.sampledFrom([1, 2]));
+    const settings = drawShape(tc);
+    const frame = [0, 0, w, h];
+    const pieces = layout(frame, settings, false, false, scale);
+    if (settings[0] * scale <= 1) return assert.deepEqual(pieces, [frame]);
     assert.equal(pieces.length, 4);
     let area = 0;
     const edge = [0, 0, 0, 0];
@@ -92,7 +104,9 @@ if (process.platform === 'darwin') {
     // Measure the opposing strips on a generous frame rather than restating
     // the production formula for the thickness. A single leftover row is
     // also a fallback on the vertical axis (border_layout_pieces contract).
-    const pieces = layout([0, 0, w, h], settings);
+    const frame = [0, 0, w, h];
+    const pieces = layout(frame, settings);
+    if (settings[0] <= 1) return assert.deepEqual(pieces, [frame]);
     assert.equal(pieces.length, 4);
     const across = pieces.filter(([, , pw]) => pw < w)
       .reduce((sum, piece) => sum + piece[2], 0);
@@ -117,35 +131,76 @@ if (process.platform === 'darwin') {
     return [scale, stroke, base, swap ? base : bottom, swap ? bottom : base, 0, 0, width, height];
   }
 
-  for (const [paint, channel] of [['solid', 'rgba'], ['glow', 'rgba'], ['gradient', 'rgba'], ['gradient', 'alpha']]) {
-    property(`borders-strips-${paint}-${channel}-matches-full-frame`, tc => {
+  function checkRender(style, color, [scale, ...settings]) {
+    const [raster] = observe('render', scale, style, color, settings);
+    const details = JSON.stringify(raster);
+    assert.ok(raster.ink > 0, 'full-frame renderer produced no border');
+    assert.equal(raster.unbackedInk, 0, details);
+    assert.equal(raster.tileDiff, 0, details);
+    if (raster.pieces === 1) assert.equal(raster.rgbaDiff, 0, details);
+    return raster;
+  }
+
+  for (const paint of ['s', 'h', 'gl', 'gr', 'a', 'gl-alpha', 'gr-alpha']) {
+    property(`borders-strips-${paint}-matches-pre-strip-renderer`, tc => {
       const style = tc.draw(g.sampledFrom(['r', 'u', 's']));
-      const color = paint === 'solid' ? 's' : paint === 'glow' ? 'h' : tc.draw(g.sampledFrom(['gl', 'gr']));
-      const [scale, ...settings] = drawRender(tc, false);
-      const [raster] = observe('render', scale, style, color, settings);
-      assert.equal(raster.pieces, 4);
-      assert.ok(raster.ink > 0, 'full-frame renderer produced no border');
-      // Check gradient color and alpha separately. A change in premultiplied
-      // color alone is not evidence of missing backing.
-      assert.equal(raster[`${channel}Diff`], 0, JSON.stringify(raster));
+      const settings = drawRender(tc, false);
+      const raster = checkRender(style, paint, settings);
+      if (paint === 's' && style === 'r') assert.equal(raster.midlineDiff, 0, JSON.stringify(raster));
+      assert.equal(raster.pieces, settings[0] * settings[1] <= 1 ? 1 : 4);
     });
   }
 
-  property('borders-strips-display-adjusted-alpha-matches-full-frame', tc => {
-    const [scale, ...settings] = drawRender(tc, true);
-    const [raster] = observe('render', scale, 'r', 's', settings);
-    assert.ok(raster.ink > 0, 'full-frame renderer produced no border');
-    assert.equal(raster.alphaDiff, 0, JSON.stringify(raster));
+  property('borders-strips-display-adjusted-matches-pre-strip-renderer', tc => {
+    checkRender('r', 's', drawRender(tc, true));
   });
 
   property('borders-strips-cover-display-adjusted-corners', tc => {
-    // A different bottom-corner radius is the documented result of the
-    // display-radii patch. Compare the ink, not two copies of strip math.
-    const [scale, ...settings] = drawRender(tc, true);
-    const [raster] = observe('render', scale, 'r', 's', settings);
-    assert.ok(raster.ink > 0, 'full-frame renderer produced no border');
-    assert.equal(raster.unbackedInk, 0, JSON.stringify(raster));
+    const paint = tc.draw(g.sampledFrom(['s', 'h', 'gl-alpha', 'gr-alpha']));
+    const style = tc.draw(g.sampledFrom(['r', 's', 'u']));
+    checkRender(style, paint, drawRender(tc, true));
   });
+
+  property('borders-strips-keep-straight-edges-around-one-pixel', tc => {
+    const scale = tc.draw(g.sampledFrom([1, 2]));
+    const pixels = tc.draw(int(1, 2048)) / 1024;
+    const height = tc.draw(int(152, 320));
+    const [raster] = observe('render', scale, 'r', 's', pixels / scale, 9, 9, 9, 0, 0, 240, height);
+    // A 1/1024-pixel stroke can quantize to transparent even before the
+    // patch. Require identical output, including those transparent pixels.
+    if (pixels <= 1) {
+      assert.equal(raster.pieces, 1);
+      assert.equal(raster.rgbaDiff, 0, JSON.stringify(raster));
+    } else {
+      assert.equal(raster.pieces, 4);
+      assert.ok(raster.ink > 0);
+      assert.equal(raster.midlineDiff, 0, JSON.stringify(raster));
+      assert.equal(raster.tileDiff, 0, JSON.stringify(raster));
+      assert.equal(raster.unbackedInk, 0, JSON.stringify(raster));
+    }
+  });
+
+  test('borders-strips-replay-raster-differences', t => {
+    for (const [paint, scale, stroke, radius, height] of [
+      ['h', 1, 0.25, 5.25, 152], ['gl', 1, 0.25, 2, 152], ['gl', 2, 4, 4, 271],
+      ['t', 2, 3, 9, 271],
+    ]) {
+      const raster = checkRender('r', paint, [scale, stroke, radius, radius, radius, 0, 0, 152, height]);
+      assert.equal(raster.pieces, stroke * scale <= 1 ? 1 : 4);
+      t.diagnostic(`${paint} ${stroke}pt @${scale}x: ${JSON.stringify(raster)}`);
+    }
+  });
+
+  for (const [scale, stroke] of [[1, 0.25], [1, 0.75], [1, 1], [2, 0.25], [2, 0.5]]) {
+    test(`borders-hairline-${stroke}pt-at-${scale}x-matches-full-frame`, () => {
+      for (const bottom of [2, 19]) {
+        const [raster] = observe('render', scale, 'r', 's', stroke, 2, bottom, 2, 0, 0, 152, 152);
+        assert.ok(raster.ink > 0);
+        assert.equal(raster.rgbaDiff, 0, JSON.stringify(raster));
+        assert.equal(raster.pieces, 1);
+      }
+    });
+  }
 
   test('borders-strips-back-the-50-point-bottom-left-corner-at-2x', () => {
     const [raster] = observe('render', 2, 'r', 's', 3, 9, 50, 9, 0, 0, 240, 160);
