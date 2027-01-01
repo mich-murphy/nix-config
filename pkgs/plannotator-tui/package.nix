@@ -4,6 +4,7 @@
   rustPlatform,
   fetchFromGitHub,
   git,
+  ps,
   testers,
 }:
 let
@@ -55,7 +56,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     unset LIBSQLITE3_SYS_USE_PKG_CONFIG
   '';
 
-  nativeCheckInputs = [ git ];
+  nativeCheckInputs = [
+    git
+    ps
+  ];
   preCheck = ''
     export HOME=$TMPDIR
   '';
