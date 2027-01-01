@@ -9,7 +9,8 @@ function color(fg: Color) {
 }
 
 // The second fixture opens a folder with one note on block 3. Read focus from the key hints,
-// independently of the border color. Only this wide layout has room for both side panes.
+// independently of the border color. Below 120 columns Plannotator hides the
+// tree unless focused (app/draw.rs). A resize can precede the very first paint.
 const panes = extract(({ grid }) => {
   const text = Array.from({ length: grid.size.rows }, (_, i) => grid.rowText(i));
   const row = text.findIndex(line => line.includes('NoteBody'));
@@ -18,25 +19,28 @@ const panes = extract(({ grid }) => {
   const bars = grid.row(row).filter(cell => cell.contents === '│').map(({ style }) => {
     return { rgb: color(style.foregroundColor), bold: Attributes.has(style, Attributes.Bold) };
   });
-  return { bars, tree: footer.includes('enter open'), rail: footer.includes('e edit'),
+  const tree = footer.includes('enter open');
+  return { bars, tree, treeVisible: tree || Number(grid.size.columns) >= 120, rail: footer.includes('e edit'),
     selected: footer.includes('block 3/7') };
 });
 
 export const treeBorder = always(() => {
   const p = panes.current;
-  return !p || (p.bars.length === 3 && p.bars[0].rgb === (p.tree ? '7aa2f7' : '737aa2'));
+  if (!p) return true;
+  if (!p.treeVisible) return p.bars.length === 2;
+  return p.bars.length === 3 && p.bars[0].rgb === (p.tree ? '7aa2f7' : '737aa2');
 });
 
 export const noteBorder = always(() => {
   const p = panes.current;
-  return !p || (p.bars.length === 3 && p.bars.slice(1).every(b =>
+  return !p || (p.bars.length === (p.treeVisible ? 3 : 2) && p.bars.slice(-2).every(b =>
     b.rgb === (p.rail || p.selected ? 'e0af68' : '737aa2') && b.bold === p.rail));
 });
 
 // Navigate and reflow the document without sending feedback, running an editor or using the clipboard.
 export const navigate = actions(() => [
   { TypeText: { Regexp: '[gjkGT\\t]' } },
-  { Resize: { columns: panes.current ? [160, 200] : [80, 160], rows: [36, 60] } },
+  { Resize: { columns: panes.current ? [80, 200] : [80, 160], rows: [36, 60] } },
   { Wait: {} },
 ]);
 
