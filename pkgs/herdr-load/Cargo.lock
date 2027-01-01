@@ -10,9 +10,9 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "bitflags"
-version = "2.13.2"
+version = "2.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+checksum = "c2d47281998f4d2ec3a63acf067df95af90e24463102b0e318f2bc3a979722cf"
 
 [[package]]
 name = "cfg-if"
@@ -22,18 +22,18 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "dashu-base"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b6683aa09e806b01f80e106d54304e6e2cfa8d435761765ee6bedbf4f1c0d38"
+checksum = "663d518a344b9ac2210272b9e81457def629e20a35c8cd99054fa30f006b3eba"
 dependencies = [
  "num-modular",
 ]
 
 [[package]]
 name = "dashu-int"
-version = "0.6.4"
+version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b86aeafa409cdad9e685d6288db306bae232e4b5820ddae30bd4ad0a2df5fa01"
+checksum = "47bbd4bbbec5ef449eda2efd726aed44f7abe1f644131c286e56f19d6fd807a5"
 dependencies = [
  "cfg-if",
  "dashu-base",
@@ -59,9 +59,9 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "hegeltest"
-version = "0.54.8"
+version = "0.54.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0736666c914ab8f42b26a314eaacfec3f67c31193a5bf8ad4b4387a1f4dd616a"
+checksum = "c5cf511a422e9bd11521464907530d0a68804e3f892b4d9d29c362c83f335fe5"
 dependencies = [
  "hegeltest-c",
  "hegeltest-macros",
@@ -71,9 +71,9 @@ dependencies = [
 
 [[package]]
 name = "hegeltest-c"
-version = "0.53.8"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f88ed9b220abe00e5f27809619a321efefc6420a00bc0b7769f9877a0c71855"
+checksum = "063aff27082084a9d9d91478a2528730e9f5480f7eb1ec068a4c2d6104f1eded"
 dependencies = [
  "dashu-int",
  "hashbrown",
@@ -91,9 +91,9 @@ dependencies = [
 
 [[package]]
 name = "hegeltest-macros"
-version = "0.54.8"
+version = "0.54.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b911ba8459a588cdd22b3c7f98055ed67d482951ada9bee91063feedbb080510"
+checksum = "39076e58e9df99e7feb57bfcd4bd40687fb2f1c755bac8e1eb58d3c5a709f134"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -194,9 +194,9 @@ dependencies = [
 
 [[package]]
 name = "proc-macro2"
-version = "1.0.107"
+version = "1.0.113"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
 ]
@@ -286,14 +286,14 @@ checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn 3.0.15",
 ]
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "itoa",
  "memchr",
@@ -313,9 +313,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.7"
+version = "1.16.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+checksum = "b6aa7f1a21ff270100763253ce249fb77ec7838eb9cf1607f9ce5c900478484e"
 
 [[package]]
 name = "static_assertions"
@@ -336,9 +336,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.10"
+version = "3.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+checksum = "6748d478e5cb88a3b8c8c10c8fc0923473780cb4dd5daab8a4218d868aa75347"
 dependencies = [
  "proc-macro2",
  "quote",

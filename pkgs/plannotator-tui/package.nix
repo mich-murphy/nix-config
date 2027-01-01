@@ -4,7 +4,6 @@
   rustPlatform,
   fetchFromGitHub,
   git,
-  ps,
   testers,
 }:
 let
@@ -25,23 +24,22 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "plannotator-tui";
-  version = "0.24.0";
+  version = "0.27.1";
 
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "plannotator-tui";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Ys6WJpspPb754aiaafxEHFOrRQ7e1gKcyXhktWwELPU=";
+    hash = "sha256-cp/vTUIcffnRft5mkewzY8Eao9fNnXDcAOz1ucjzcHA=";
   };
 
-  cargoPatches = [
+  patches = [
     ../../overlays/patches/plannotator-tui/colour-roles.patch
-    ../../overlays/patches/plannotator-tui/mermaid-diagrams.patch
     ../../overlays/patches/plannotator-tui/border-role.patch
     ../../overlays/patches/plannotator-tui/test-races.patch
   ];
 
-  cargoHash = "sha256-BGM7OyP0GcN1N4Jkgn6eQ2pQ56kdkuC3xYSsLXDa4dk=";
+  cargoHash = "sha256-6DyATBcjDhkLfbcaObza8eF/PlU4v2ipDo8G4NJY3HY=";
 
   cargoBuildFlags = [
     "-p"
@@ -52,20 +50,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
     "plannotator-tui"
   ];
 
-  postPatch = lib.optionalString stdenv.hostPlatform.isDarwin ''
-    substituteInPlace crates/plannotator-tui/src/agent_homes.rs \
-      --replace-fail '"/bin/ps"' '"${ps}/bin/ps"'
-  '';
-
   preBuild = ''
     export LIBGIT2_NO_VENDOR=0
     unset LIBSQLITE3_SYS_USE_PKG_CONFIG
   '';
 
-  nativeCheckInputs = [
-    git
-    ps
-  ];
+  nativeCheckInputs = [ git ];
   preCheck = ''
     export HOME=$TMPDIR
   '';

@@ -38,12 +38,15 @@ for each patched package:
 | Package | Patch directory | Upstream base | Checks in the upstream checkout |
 | --- | --- | --- | --- |
 | JankyBorders | `overlays/patches/jankyborders` | `FelixKratz/JankyBorders` tag `v1.9.0` | Run `make`. |
-| plannotator-tui | `overlays/patches/plannotator-tui` | `plannotator/plannotator-tui` tag `v0.24.0` | Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`. |
+| plannotator-tui | `overlays/patches/plannotator-tui` | `plannotator/plannotator-tui` tag `v0.27.1` | Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`. |
 
 Each patch contains one commit exported with `git format-patch`. The Nix
 files list the patches in apply order. If a Nixpkgs update changes the
 JankyBorders version, the assertion stops evaluation until you update the
 override. The plannotator-tui package pins its own upstream version.
+[Herdr Annotate](../pkgs/herdr-plugin-annotate/package.nix) must pin the
+same version in `plannotator-tui.version`. Update its `rev` and `hash` together
+with plannotator-tui.
 
 When you update either package, follow these steps:
 
@@ -74,14 +77,13 @@ When you update either package, follow these steps:
    [`overlays/modifications.nix`](../overlays/modifications.nix). For
    plannotator-tui, update `version`, `hash`, and `cargoHash` in its
    [package definition](../pkgs/plannotator-tui/package.nix). For each hash,
-   use `lib.fakeHash`, build, and copy the hash that Nix reports. Keep any
-   remaining patches in `cargoPatches` if they change `Cargo.lock`, as
-   `mermaid-diagrams.patch` does.
+   use `lib.fakeHash`, build, and copy the hash that Nix reports. Use
+   `patches` for source changes and `cargoPatches` for changes to `Cargo.lock`.
 5. In this repository, verify the refreshed package with
-   `nix build .#jankyborders` or `nix build .#plannotator-tui`.
+   `nix build .#jankyborders` or `nix build .#plannotator-tui .#herdr-plugin-annotate`.
 
 If upstream includes every fix, delete the patch directory. For JankyBorders,
-also delete the overlay entry. For plannotator-tui, remove the `cargoPatches`
+also delete the overlay entry. For plannotator-tui, remove the `patches`
 list from the package definition.
 
 ### Update the Bun override

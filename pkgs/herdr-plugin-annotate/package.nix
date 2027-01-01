@@ -7,12 +7,12 @@
   plannotator-tui,
 }:
 let
-  rev = "fc658b97dba44a19057b00a9dd2d10a9147e6522";
+  rev = "afc107ef98c1b153141945a8fbf759941e394a87";
   src = fetchFromGitHub {
     owner = "plannotator";
     repo = "herdr-annotate";
     inherit rev;
-    hash = "sha256-7w+K37KDUEOS2mPinOa2NdJjWlMJN7LcJCaYAjbxG84=";
+    hash = "sha256-tynf1J9rw8wV7B2GXgHVLdq5BZW7H9I35onZKFUg3h4=";
   };
 
   testsNeedingPseudoTerminal = [
