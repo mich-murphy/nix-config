@@ -48,6 +48,9 @@ override. The plannotator-tui package pins its own upstream version.
 same version in `plannotator-tui.version`. Update its `rev` and `hash` together
 with plannotator-tui.
 
+Use the [patch property catalogue](../tests/patches.md) to compare behavior
+before and after dropping or rebasing a patch.
+
 When you update either package, follow these steps:
 
 1. In a checkout of the new upstream release, apply the patches you still
