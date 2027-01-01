@@ -1,14 +1,31 @@
-From 685b265394a119c802cf95a8aa615fec63ffda38 Mon Sep 17 00:00:00 2001
+From 2dcf3497df4d1dadbf1ca9a8a87c325a67c2d12c Mon Sep 17 00:00:00 2001
 From: mich-murphy <83620229+mich-murphy@users.noreply.github.com>
 Date: Fri, 1 Jan 2027 21:41:46 +1100
-Subject: [PATCH] fix(test): wait for syntax colouring before checking
- backgrounds
+Subject: [PATCH] fix(test): isolate Grok transcripts and wait for syntax
+ colouring
+
+Two Grok fixtures have six lines and race on the same updates.jsonl. Give each test thread its own temporary home.
 
 A Python line only has reset foregrounds while colouring is pending. Check the finished RGB foreground and the unchanged terminal background together.
 ---
+ .../tests/grok/updates.rs                     |  3 +-
  .../plannotator-tui/src/review/tests/look.rs  | 35 ++++++++++++++-----
- 1 file changed, 27 insertions(+), 8 deletions(-)
+ 2 files changed, 28 insertions(+), 10 deletions(-)
 
+diff --git a/crates/plannotator-tui-hosts/tests/grok/updates.rs b/crates/plannotator-tui-hosts/tests/grok/updates.rs
+index f84b139..10c8a40 100644
+--- a/crates/plannotator-tui-hosts/tests/grok/updates.rs
++++ b/crates/plannotator-tui-hosts/tests/grok/updates.rs
+@@ -32,8 +32,7 @@ fn replies_come_with_their_prompts_and_without_thinking_tools_or_rewound_turns()
+ }
+ 
+ fn read(lines: &[&str]) -> Vec<(String, Option<String>)> {
+-    let dir = std::env::temp_dir().join(format!("grok lines {}-{}", std::process::id(), lines.len()));
+-    std::fs::create_dir_all(&dir).expect("dir");
++    let dir = super::temp_home(&format!("lines {:?}", std::thread::current().id()));
+     let path = dir.join("updates.jsonl");
+     std::fs::write(&path, lines.join("\n")).expect("updates");
+     let read = replies(grok::messages(&path, 25).expect("read"));
 diff --git a/crates/plannotator-tui/src/review/tests/look.rs b/crates/plannotator-tui/src/review/tests/look.rs
 index 522f56d..4c872e9 100644
 --- a/crates/plannotator-tui/src/review/tests/look.rs
