@@ -1,45 +1,51 @@
-From 79baa4cb8547ae1c7c05520e9ac44479a40d1d6d Mon Sep 17 00:00:00 2001
+From 70e772b5573fbf90124d84fff3e03e9f97582f49 Mon Sep 17 00:00:00 2001
 From: mich-murphy <83620229+mich-murphy@users.noreply.github.com>
 Date: Fri, 1 Jan 2027 21:41:46 +1100
 Subject: [PATCH] feat(theme): a border role for tables, unfocused notes and
  dividers
 
 ---
- crates/plannotator-tui/src/app/draw.rs          |  4 ++--
- crates/plannotator-tui/src/app/global.rs        |  4 ++--
- crates/plannotator-tui/src/config.rs            |  8 ++++++++
- crates/plannotator-tui/src/layout.rs            |  3 +++
- crates/plannotator-tui/src/layout/tests.rs      |  9 +++++++++
- crates/plannotator-tui/src/review/divider.rs    |  4 ++--
- crates/plannotator-tui/src/review/files/draw.rs |  4 ++--
- crates/plannotator-tui/src/review/rail.rs       |  2 +-
- crates/plannotator-tui/src/theme.rs             | 16 ++++++++++++++++
- 9 files changed, 45 insertions(+), 9 deletions(-)
+ crates/plannotator-tui/src/app/draw.rs        | 10 +++-------
+ crates/plannotator-tui/src/app/global.rs      |  4 ++--
+ crates/plannotator-tui/src/config.rs          |  8 ++++++++
+ crates/plannotator-tui/src/layout.rs          |  3 +++
+ crates/plannotator-tui/src/layout/tests.rs    |  9 +++++++++
+ crates/plannotator-tui/src/review/divider.rs  |  4 ++--
+ .../plannotator-tui/src/review/files/draw.rs  |  4 ++--
+ crates/plannotator-tui/src/review/rail.rs     |  2 +-
+ crates/plannotator-tui/src/theme.rs           | 20 +++++++++++++++++++
+ 9 files changed, 50 insertions(+), 14 deletions(-)
 
 diff --git a/crates/plannotator-tui/src/app/draw.rs b/crates/plannotator-tui/src/app/draw.rs
-index 4ae5394..7b8b5c0 100644
+index 4ae5394..9d2eaf2 100644
 --- a/crates/plannotator-tui/src/app/draw.rs
 +++ b/crates/plannotator-tui/src/app/draw.rs
-@@ -172,7 +172,7 @@ fn draw_tree(&self, frame: &mut Frame, area: Rect) {
+@@ -171,8 +171,7 @@ pub(crate) fn draw(&mut self, frame: &mut Frame) {
+     fn draw_tree(&self, frame: &mut Frame, area: Rect) {
          let Some(tree) = &self.tree else { return };
          let focused = self.focus == Focus::Tree;
-         let border =
+-        let border =
 -            if focused { Style::new().fg(palette().accent) } else { Style::new().fg(Color::DarkGray) };
-+            if focused { Style::new().fg(palette().accent) } else { Style::new().fg(palette().border) };
++        let border = if focused { Style::new().fg(palette().accent) } else { palette().border_style() };
          let block = Block::default().borders(Borders::RIGHT).border_style(border);
          let inner = block.inner(area);
          frame.render_widget(block, area);
-@@ -456,7 +456,7 @@ fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
-             let border = if highlighted {
-                 Style::new().fg(accent(placed.kind()))
-             } else {
+@@ -453,11 +452,8 @@ fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
+         let spots = rail_place::place(&wanted, top, rail.bottom());
+         for ((placed, lines, highlighted), spot) in notes.into_iter().zip(spots) {
+             let Some((y, height)) = spot else { continue };
+-            let border = if highlighted {
+-                Style::new().fg(accent(placed.kind()))
+-            } else {
 -                Style::new().fg(Color::DarkGray)
-+                Style::new().fg(palette().border)
-             };
+-            };
++            let border =
++                if highlighted { Style::new().fg(accent(placed.kind())) } else { palette().border_style() };
              let border = if rail_focused && highlighted { border.bold() } else { border };
              let rect = Rect { y, height, ..rail };
+             self.draw_bubble(frame, rect, placed.annotation, lines, border);
 diff --git a/crates/plannotator-tui/src/app/global.rs b/crates/plannotator-tui/src/app/global.rs
-index 034fcb3..463f5fa 100644
+index 034fcb3..6763b69 100644
 --- a/crates/plannotator-tui/src/app/global.rs
 +++ b/crates/plannotator-tui/src/app/global.rs
 @@ -7,7 +7,7 @@
@@ -56,7 +62,7 @@ index 034fcb3..463f5fa 100644
                  Style::new().fg(accent(note.anchor.kind())).bold()
              } else {
 -                Style::new().fg(Color::DarkGray)
-+                Style::new().fg(palette().border)
++                palette().border_style()
              };
              self.draw_bubble(frame, rect, note, lines.clone(), border);
              bubbles.push((rect, note.id.clone()));
@@ -80,7 +86,7 @@ index 9c5006f..fd67719 100644
      fn a_color_may_be_a_bare_index() {
          let config = Config::parse("[colors]\nheading = 238\n").expect("parses");
 diff --git a/crates/plannotator-tui/src/layout.rs b/crates/plannotator-tui/src/layout.rs
-index 7d1ecda..de13b68 100644
+index 7d1ecda..21339e3 100644
 --- a/crates/plannotator-tui/src/layout.rs
 +++ b/crates/plannotator-tui/src/layout.rs
 @@ -88,6 +88,9 @@ fn link(&self) -> Style {
@@ -88,7 +94,7 @@ index 7d1ecda..de13b68 100644
          Style::new().fg(palette().quote).add_modifier(Modifier::ITALIC)
      }
 +    fn table_border(&self) -> Style {
-+        Style::new().fg(palette().border)
++        palette().border_style()
 +    }
  }
  
@@ -111,7 +117,7 @@ index 5b2abd1..4ee3b4e 100644
 +    assert_eq!(border.style.fg, Some(palette().border));
 +}
 diff --git a/crates/plannotator-tui/src/review/divider.rs b/crates/plannotator-tui/src/review/divider.rs
-index 70ec90e..7ebc244 100644
+index 70ec90e..713beb1 100644
 --- a/crates/plannotator-tui/src/review/divider.rs
 +++ b/crates/plannotator-tui/src/review/divider.rs
 @@ -14,7 +14,7 @@
@@ -128,12 +134,12 @@ index 70ec90e..7ebc244 100644
                  Style::new().fg(crate::theme::palette().accent)
              } else {
 -                Style::new().fg(Color::DarkGray)
-+                Style::new().fg(crate::theme::palette().border)
++                crate::theme::palette().border_style()
              };
              for y in rect.top()..rect.bottom() {
                  buf.set_string(rect.x, y, "\u{2502}", style);
 diff --git a/crates/plannotator-tui/src/review/files/draw.rs b/crates/plannotator-tui/src/review/files/draw.rs
-index da08d4e..71ae163 100644
+index da08d4e..d361461 100644
 --- a/crates/plannotator-tui/src/review/files/draw.rs
 +++ b/crates/plannotator-tui/src/review/files/draw.rs
 @@ -7,7 +7,7 @@
@@ -150,12 +156,12 @@ index da08d4e..71ae163 100644
          let header = self.files_header(listing);
          let buf = frame.buffer_mut();
 -        let divider = Style::new().fg(Color::DarkGray);
-+        let divider = Style::new().fg(palette().border);
++        let divider = palette().border_style();
          for y in area.top()..area.bottom() {
              buf.set_string(area.right(), y, "\u{2502}", divider);
          }
 diff --git a/crates/plannotator-tui/src/review/rail.rs b/crates/plannotator-tui/src/review/rail.rs
-index 35eaa94..c92ba60 100644
+index 35eaa94..3886952 100644
 --- a/crates/plannotator-tui/src/review/rail.rs
 +++ b/crates/plannotator-tui/src/review/rail.rs
 @@ -203,7 +203,7 @@ pub(super) fn draw_rail(&mut self, frame: &mut Frame, rail: Rect) {
@@ -163,12 +169,12 @@ index 35eaa94..c92ba60 100644
                          (true, true) => Style::new().fg(colour).bold(),
                          (true, false) => Style::new().fg(colour),
 -                        (false, _) => Style::new().fg(Color::DarkGray),
-+                        (false, _) => Style::new().fg(palette().border),
++                        (false, _) => palette().border_style(),
                      };
                      let bubble = Block::default()
                          .borders(Borders::ALL)
 diff --git a/crates/plannotator-tui/src/theme.rs b/crates/plannotator-tui/src/theme.rs
-index 1fd4bb3..286e768 100644
+index 1fd4bb3..10af378 100644
 --- a/crates/plannotator-tui/src/theme.rs
 +++ b/crates/plannotator-tui/src/theme.rs
 @@ -139,6 +139,9 @@ pub(crate) struct Palette {
@@ -197,7 +203,7 @@ index 1fd4bb3..286e768 100644
      search: Style::new().bg(Color::Indexed(117)),
      search_current: Style::new().bg(Color::Indexed(214)).fg(Color::Indexed(16)),
  };
-@@ -347,6 +352,9 @@ pub(crate) struct Colors {
+@@ -347,15 +352,22 @@ pub(crate) struct Colors {
      pub(crate) link: Option<ColorValue>,
      #[serde(skip_serializing_if = "Option::is_none")]
      pub(crate) quote: Option<ColorValue>,
@@ -207,7 +213,20 @@ index 1fd4bb3..286e768 100644
      /// Every match of the document search.
      #[serde(skip_serializing_if = "Option::is_none")]
      pub(crate) search: Option<ColorValue>,
-@@ -383,6 +391,7 @@ pub(crate) fn with(mut self, colors: &Colors) -> Self {
+     /// The match the cursor is on.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub(crate) search_current: Option<ColorValue>,
+ }
+ 
+ impl Palette {
++    pub(crate) fn border_style(&self) -> Style {
++        Style::new().fg(self.border)
++    }
++
+     /// This palette with every role `colors` names replaced.
+     pub(crate) fn with(mut self, colors: &Colors) -> Self {
+         let set = |slot: &mut Color, value: Option<ColorValue>| {
+@@ -383,6 +395,7 @@ pub(crate) fn with(mut self, colors: &Colors) -> Self {
          set(&mut self.code_block, colors.code_block.or(colors.code));
          set(&mut self.link, colors.link);
          set(&mut self.quote, colors.quote);
@@ -215,7 +234,7 @@ index 1fd4bb3..286e768 100644
          if let Some(ColorValue(color)) = colors.cursor {
              self.cursor = Style::new().bg(color);
          }
-@@ -545,6 +554,13 @@ fn code_blocks_links_and_quotes_have_roles_of_their_own() {
+@@ -545,6 +558,13 @@ fn code_blocks_links_and_quotes_have_roles_of_their_own() {
          assert_eq!((palette.code, palette.code_block), (Color::Indexed(166), Color::Reset));
      }
  
