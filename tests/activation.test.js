@@ -209,31 +209,38 @@ transition('codex-settings-ownership', ({ tc, to }) => {
   assert.equal(statSync(file).mode, before.mode);
 });
 
-transition('settings-removal', ({ tc, from, to, custom }) => {
+transition('settings-merge', ({ tc, from, to, custom }) => {
   const [pi, claude] = settings.map(file => `${home}/${file}`);
   const edited = tc.draw(g.booleans());
-  const app = JSON.parse(read(pi));
-  app.compaction.modelOverrides[custom] = { reserveTokens: 2 };
-  if (edited) app.compaction.modelOverrides[from].reserveTokens = 3;
-  app.packages.push(`npm:${custom}`);
-  writeFileSync(pi, JSON.stringify(app));
-  const other = JSON.parse(read(claude));
-  other.env[custom] = 'app';
-  writeFileSync(claude, JSON.stringify(other));
-  const check = (now, before) => {
+  const save = value => {
+    const app = JSON.parse(read(pi));
+    app.compaction.modelOverrides[custom] = { reserveTokens: value };
+    if (edited) app.compaction.modelOverrides[from].reserveTokens = 3;
+    app.packages.push(`npm:${custom}`);
+    writeFileSync(pi, JSON.stringify(app));
+    const other = JSON.parse(read(claude));
+    other.env[custom] = `app-${value}`;
+    writeFileSync(claude, JSON.stringify(other));
+  };
+  const check = (now, value) => {
     checkActive(now);
     const { compaction, packages } = JSON.parse(read(pi));
     assert.deepEqual(compaction.modelOverrides, {
-      [now]: { reserveTokens: 1 }, [custom]: { reserveTokens: 2 },
-      ...(edited && now === to ? { [before]: { reserveTokens: 3 } } : {}),
+      [from]: { reserveTokens: edited && now === to ? 3 : 1 },
+      [to]: { reserveTokens: 1 },
+      [custom]: { reserveTokens: value },
     });
-    assert.deepEqual([...packages].sort(), [`npm:${custom}`, `npm:${now}`].sort());
-    assert.deepEqual(JSON.parse(read(claude)).env, { [now]: 'nix', [custom]: 'app' });
+    assert.deepEqual(packages, [`npm:${from}`, `npm:${custom}`, `npm:${to}`]);
+    assert.deepEqual(JSON.parse(read(claude)).env, {
+      [from]: 'nix', [to]: 'nix', [custom]: `app-${value}`,
+    });
   };
+  save(2);
   activate(to);
-  check(to, from);
+  check(to, 2);
+  save(4);
   activate(from);
-  check(from, to);
+  check(from, 4);
 });
 
 transition('activation-idempotence', ({ tc, from, custom }) => {
