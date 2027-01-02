@@ -187,7 +187,12 @@ in
       '';
     };
     extraPackages = [ pkgs.nodejs ];
-    claudeReserveTokens = 616000;
+    models.providers.claude.modelOverrides =
+      lib.genAttrs
+        (lib.attrValues (lib.importJSON "${inputs.pi-extensions}/packages/pi-claude/model-ids.json"))
+        (_: {
+          contextWindow = 400384;
+        });
     mutableSettings = true;
     settings = {
       collapseChangelog = true;
