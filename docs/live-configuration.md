@@ -26,11 +26,11 @@ to its new absolute path.
 
 ## Protect settings during activation
 
-Before you switch or deploy, stop applications that write settings. Activation
-resets the Claude Code and Pi keys that Nix declares. If you remove a scalar
-key from Nix, activation deletes it only if the saved value still matches
-what Nix previously declared. For arrays, activation removes entries that
-Nix no longer declares and keeps other entries.
+Activation merges the declared Claude Code and Pi settings into the existing files.
+Removing a key from Nix doesn't delete it from the file. To retire a key,
+remove it from Nix, switch, then delete it from the live file. Check Pi's
+package list too: Home Manager keeps packages that Nix stops declaring.
+Rolling back reapplies the earlier declarations, not an earlier file snapshot.
 
 If activation reports `changed during activation`, check the saved data before
 you retry. An app can lose a late save even if activation succeeds.

@@ -50,7 +50,7 @@ To set up a new Mac, follow [Set up a Mac](docs/set-up-mac.md). To set up the cl
    ```
 
 2. Commit the change. Otherwise, the recorded revision ends in `-dirty`.
-3. Close any app that writes Claude Code or Pi settings, because [a switch can overwrite them](docs/live-configuration.md#protect-settings-during-activation).
+3. Check for pending Claude Code or Pi settings changes. A switch can [overwrite a concurrent save](docs/live-configuration.md#protect-settings-during-activation).
 4. Apply the change to the Mac:
 
    ```sh

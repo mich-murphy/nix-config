@@ -65,7 +65,6 @@ let
         };
         modules = [
           ({ lib, ... }: {
-            imports = lib.optional (revision != "legacy") ../modules/home/forget-settings.nix;
             home.username = "hm-test";
             home.homeDirectory = home;
             home.stateVersion = "26.05";
