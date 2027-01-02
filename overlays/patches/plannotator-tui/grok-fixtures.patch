@@ -1,0 +1,23 @@
+From 84196094c1541d261024ca84c09401435a6dd18b Mon Sep 17 00:00:00 2001
+From: mich-murphy <83620229+mich-murphy@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 00:03:30 +1100
+Subject: [PATCH] fix(test): isolate concurrent Grok transcripts
+
+---
+ crates/plannotator-tui-hosts/tests/grok/updates.rs | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/crates/plannotator-tui-hosts/tests/grok/updates.rs b/crates/plannotator-tui-hosts/tests/grok/updates.rs
+index f84b139..10c8a40 100644
+--- a/crates/plannotator-tui-hosts/tests/grok/updates.rs
++++ b/crates/plannotator-tui-hosts/tests/grok/updates.rs
+@@ -32,8 +32,7 @@ fn replies_come_with_their_prompts_and_without_thinking_tools_or_rewound_turns()
+ }
+ 
+ fn read(lines: &[&str]) -> Vec<(String, Option<String>)> {
+-    let dir = std::env::temp_dir().join(format!("grok lines {}-{}", std::process::id(), lines.len()));
+-    std::fs::create_dir_all(&dir).expect("dir");
++    let dir = super::temp_home(&format!("lines {:?}", std::thread::current().id()));
+     let path = dir.join("updates.jsonl");
+     std::fs::write(&path, lines.join("\n")).expect("updates");
+     let read = replies(grok::messages(&path, 25).expect("read"));

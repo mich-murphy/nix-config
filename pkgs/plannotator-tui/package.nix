@@ -37,19 +37,22 @@ rustPlatform.buildRustPackage (finalAttrs: {
   patches = [
     ../../overlays/patches/plannotator-tui/colour-roles.patch
     ../../overlays/patches/plannotator-tui/border-role.patch
-    ../../overlays/patches/plannotator-tui/test-races.patch
+    ../../overlays/patches/plannotator-tui/review-syntax.patch
+    ../../overlays/patches/plannotator-tui/grok-fixtures.patch
   ];
 
   cargoHash = "sha256-6DyATBcjDhkLfbcaObza8eF/PlU4v2ipDo8G4NJY3HY=";
+
+  env = {
+    CARGO_PROFILE_RELEASE_LTO = "false";
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
+  };
 
   cargoBuildFlags = [
     "-p"
     "plannotator-tui"
   ];
-  cargoTestFlags = [
-    "-p"
-    "plannotator-tui"
-  ];
+  cargoTestFlags = finalAttrs.cargoBuildFlags;
 
   preBuild = ''
     export LIBGIT2_NO_VENDOR=0

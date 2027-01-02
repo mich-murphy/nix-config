@@ -1,4 +1,4 @@
-From 6675bbfff01cf76f2fb2a6f3b8baf1f98411ab9d Mon Sep 17 00:00:00 2001
+From 510322c6af11f46400ccdb762ce97862990031d0 Mon Sep 17 00:00:00 2001
 From: mich-murphy <github@elmurphy.com>
 Date: Mon, 16 Nov 2026 17:46:42 +1100
 Subject: [PATCH] order borders below attached sheets and panels
@@ -8,22 +8,32 @@ so a border ordered above the parent also lands above the sheet. Order the
 border below the parent's backmost attached window instead, and order it
 above the parent again once that window is destroyed.
 ---
- src/border.c      | 27 +++++++++++++++++--------
- src/border.h      |  2 ++
- src/events.c      | 14 +++++++++++++
- src/misc/extern.h |  1 +
- src/misc/window.h | 51 +++++++++++++++++++++++++++++++++++++++++++++++
- src/windows.c     | 16 +++++++++++++++
- src/windows.h     |  1 +
- 7 files changed, 104 insertions(+), 8 deletions(-)
+ src/border.c                | 28 ++++++++++++++------
+ src/border.h                |  2 ++
+ src/events.c                | 15 +++++++++++
+ src/misc/attached_windows.h | 53 +++++++++++++++++++++++++++++++++++++
+ src/misc/extern.h           |  1 +
+ src/windows.c               | 16 +++++++++++
+ src/windows.h               |  1 +
+ 7 files changed, 108 insertions(+), 8 deletions(-)
+ create mode 100644 src/misc/attached_windows.h
 
 diff --git a/src/border.c b/src/border.c
-index f2b57e9..0d4f8ab 100644
+index e58fd69..4aa843c 100644
 --- a/src/border.c
 +++ b/src/border.c
-@@ -96,6 +96,23 @@ static struct corner_radii border_target_corner_radii(struct border* border, CGR
-   return border_window_corner_radii(border, window_frame);
- }
+@@ -1,14 +1,32 @@
+ #include "border.h"
+ #include "misc/corner_radii.h"
++#include "misc/attached_windows.h"
+ #include "hashtable.h"
+ #include "misc/extern.h"
+ #include "windows.h"
+ #include <pthread.h>
+ #include <time.h>
+ 
+ extern struct settings g_settings;
+ extern bool g_mission_control_active;
  
 +// Orders the border relative to its target. A border drawn above the target
 +// goes below the target's attached windows instead, so sheets and open panels
@@ -45,7 +55,7 @@ index f2b57e9..0d4f8ab 100644
  struct settings* border_get_settings(struct border* border) {
    assert(pthread_main_np() != 0);
    return border->setting_override.enabled
-@@ -332,10 +349,7 @@ void border_update_internal(struct border* border, struct settings* settings) {
+@@ -246,10 +264,7 @@ void border_update_internal(struct border* border, struct settings* settings) {
    }
    SLSTransactionSetWindowLevel(transaction, border->wid, level);
    SLSTransactionSetWindowSubLevel(transaction, border->wid, sub_level);
@@ -57,7 +67,7 @@ index f2b57e9..0d4f8ab 100644
    SLSTransactionCommit(transaction, 0);
    CFRelease(transaction);
  
-@@ -501,10 +515,7 @@ void border_unhide(struct border* border) {
+@@ -416,10 +431,7 @@ void border_unhide(struct border* border) {
      struct settings* settings = border_get_settings(border);
      CFTypeRef transaction = SLSTransactionCreate(border->cid);
      if (transaction) {
@@ -83,10 +93,16 @@ index fc20ee6..653c441 100644
    float radius;
    float inner_radius;
 diff --git a/src/events.c b/src/events.c
-index 2ed4b02..ea24ca6 100644
+index 2ed4b02..1ee9717 100644
 --- a/src/events.c
 +++ b/src/events.c
-@@ -50,10 +50,24 @@ static void window_spawn_handler(uint32_t event, struct window_spawn_data* data,
+@@ -1,4 +1,5 @@
+ #include "events.h"
++#include "misc/attached_windows.h"
+ #include "misc/extern.h"
+ #include "windows.h"
+ #include "border.h"
+@@ -50,10 +51,24 @@ static void window_spawn_handler(uint32_t event, struct window_spawn_data* data,
      if (windows_window_create(windows, wid, sid)) {
        debug("Window Created: %d %d\n", wid, sid);
        windows_determine_and_focus_active_window(windows);
@@ -111,26 +127,15 @@ index 2ed4b02..ea24ca6 100644
      }
      windows_determine_and_focus_active_window(windows);
    }
-diff --git a/src/misc/extern.h b/src/misc/extern.h
-index b41137b..bffef89 100644
---- a/src/misc/extern.h
-+++ b/src/misc/extern.h
-@@ -69,6 +69,7 @@ extern CFTypeRef SLSWindowQueryResultCopyWindows(CFTypeRef window_query);
- extern int SLSWindowIteratorGetCount(CFTypeRef iterator);
- extern bool SLSWindowIteratorAdvance(CFTypeRef iterator);
- extern uint32_t SLSWindowIteratorGetParentID(CFTypeRef iterator);
-+extern CFArrayRef SLSCopyAssociatedWindows(int cid, uint32_t wid);
- extern uint32_t SLSWindowIteratorGetWindowID(CFTypeRef iterator);
- extern uint64_t SLSWindowIteratorGetTags(CFTypeRef iterator);
- extern uint64_t SLSWindowIteratorGetAttributes(CFTypeRef iterator);
-diff --git a/src/misc/window.h b/src/misc/window.h
-index c85c99a..67e5f3a 100644
---- a/src/misc/window.h
-+++ b/src/misc/window.h
-@@ -255,6 +255,57 @@ static inline int window_level(int cid, uint32_t wid) {
-   return level;
- }
- 
+diff --git a/src/misc/attached_windows.h b/src/misc/attached_windows.h
+new file mode 100644
+index 0000000..4e6daf1
+--- /dev/null
++++ b/src/misc/attached_windows.h
+@@ -0,0 +1,53 @@
++#pragma once
++#include "window.h"
++
 +// Returns the window `wid` is attached to, such as the document window of a
 +// sheet, or 0 for a root window.
 +static inline uint32_t window_parent(int cid, uint32_t wid) {
@@ -181,10 +186,18 @@ index c85c99a..67e5f3a 100644
 +  CFRelease(associated);
 +  return child;
 +}
-+
- static inline void window_send_to_space(int cid, uint32_t wid, uint32_t sid) {
-   CFArrayRef window_list = cfarray_of_cfnumbers(&wid,
-                                                 sizeof(uint32_t),
+diff --git a/src/misc/extern.h b/src/misc/extern.h
+index b41137b..bffef89 100644
+--- a/src/misc/extern.h
++++ b/src/misc/extern.h
+@@ -69,6 +69,7 @@ extern CFTypeRef SLSWindowQueryResultCopyWindows(CFTypeRef window_query);
+ extern int SLSWindowIteratorGetCount(CFTypeRef iterator);
+ extern bool SLSWindowIteratorAdvance(CFTypeRef iterator);
+ extern uint32_t SLSWindowIteratorGetParentID(CFTypeRef iterator);
++extern CFArrayRef SLSCopyAssociatedWindows(int cid, uint32_t wid);
+ extern uint32_t SLSWindowIteratorGetWindowID(CFTypeRef iterator);
+ extern uint64_t SLSWindowIteratorGetTags(CFTypeRef iterator);
+ extern uint64_t SLSWindowIteratorGetAttributes(CFTypeRef iterator);
 diff --git a/src/windows.c b/src/windows.c
 index 7822b50..764c908 100644
 --- a/src/windows.c

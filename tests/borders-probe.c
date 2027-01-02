@@ -55,6 +55,7 @@ static int observation_count;
 static CFIndex cursor;
 static const uint32_t target = 10;
 static float reported_radius;
+static int target_queries, radius_reads;
 
 static struct window_observation *find_observation(uint32_t id) {
   for (int i = 0; i < observation_count; i++) {
@@ -84,6 +85,7 @@ CFArrayRef SLSCopyAssociatedWindows(int cid, uint32_t wid) {
 }
 
 CFTypeRef SLSWindowQueryWindows(int cid, CFArrayRef windows, uint32_t options) {
+  target_queries++;
   return CFRetain(windows);
 }
 CFTypeRef SLSWindowQueryResultCopyWindows(CFTypeRef query) {
@@ -97,7 +99,14 @@ uint32_t SLSWindowIteratorGetParentID(CFTypeRef iterator) {
   uint32_t id = window_id(iterator);
   return id == target ? 0 : observe(id)->parent;
 }
-int SLSWindowIteratorGetLevel(CFTypeRef iterator) { return observe(window_id(iterator))->level; }
+uint64_t SLSWindowIteratorGetTags(CFTypeRef iterator) {
+  assert(window_id(iterator) == target);
+  return WINDOW_TAG_STICKY | WINDOW_TAG_DOCUMENT;
+}
+int SLSWindowIteratorGetLevel(CFTypeRef iterator) {
+  uint32_t id = window_id(iterator);
+  return id == target ? 7 : observe(id)->level;
+}
 CGError SLSWindowIsOrderedIn(int cid, uint32_t id, bool *shown) {
   *shown = observe(id)->shown;
   return kCGErrorSuccess;
@@ -105,6 +114,7 @@ CGError SLSWindowIsOrderedIn(int cid, uint32_t id, bool *shown) {
 
 static CFArrayRef window_corner_radii(CFTypeRef iterator) {
   assert(window_id(iterator) == target);
+  radius_reads++;
   return cfarray_of_cfnumbers(&reported_radius, sizeof(reported_radius), 1, kCFNumberFloatType);
 }
 CFArrayRef (*JBSLSWindowIteratorGetCornerRadii)(CFTypeRef) = window_corner_radii;
@@ -180,6 +190,23 @@ static CGContextRef bitmap(size_t width, size_t height, int scale) {
 
 extern void reference_draw(CGContextRef, CGRect, CGRect, struct corner_radii, struct settings *);
 
+// Drive the real per-frame loop. The probe owns one reference per surface
+// so it can inspect the pixels after production releases the draw context.
+static CGContextRef surfaces[BORDER_MAX_PIECES];
+static int flushes, thaws;
+
+CGContextRef SLWindowContextCreate(int cid, uint32_t wid, CFDictionaryRef options) {
+  return CGContextRetain(surfaces[wid - 1]);
+}
+CGError SLSFlushWindowContentRegion(int cid, uint32_t wid, void *dirty) {
+  flushes++;
+  return kCGErrorSuccess;
+}
+CGError SLSWindowThaw(int cid, uint32_t wid) {
+  thaws++;
+  return kCGErrorSuccess;
+}
+
 static void render(struct args *args) {
   // Use the full and sliced production draw paths on the same pixel grid.
   struct border border = {0};
@@ -190,6 +217,7 @@ static void render(struct args *args) {
   settings.border_style = *next(args);
   const char *color = next(args);
   settings.inactive_window = (struct color_style){ .stype = COLOR_STYLE_SOLID, .color = 0xffe8541b };
+  if (*color == 'i') settings.inactive_window.color = 0;
   if (*color == 'a') settings.inactive_window.color = 0x80e8541b;
   if (*color == 't') settings.inactive_window.color = 0xff7dcfff;
   if (*color == 'g') {
@@ -219,11 +247,19 @@ static void render(struct args *args) {
   int count = border_layout_pieces(&border, frame, &settings, pieces);
   uint32_t *stitched = calloc((size_t)width * height, sizeof(*stitched));
   assert(stitched);
+  border.num_pieces = count;
+  for (int i = 0; i < count; i++) {
+    border.wids[i] = i + 1;
+    border.pieces[i] = pieces[i];
+    surfaces[i] = bitmap(pieces[i].size.width, pieces[i].size.height, scale);
+    if (*color == 'i') CGContextFillRect(surfaces[i], frame);
+  }
+  border_draw(&border, frame, &settings);
+  assert(flushes == count && thaws == count);
   int tile_diff = 0;
   for (int i = 0; i < count; i++) {
     CGRect piece = pieces[i];
-    CGContextRef part = bitmap(piece.size.width, piece.size.height, scale);
-    border_draw_piece(&border, part, frame, piece, &settings);
+    CGContextRef part = surfaces[i];
     // Hold the raster surface constant: Quartz can round differently after
     // clipping. Map the top-left device pixel of the old renderer to this
     // tile independently of the production piece transform.
@@ -304,9 +340,23 @@ static void radii(struct args *args) {
     displays[display_count] = rect(args);
     display_radii[display_count++] = number(args);
   }
-  struct corner_radii r = border_target_corner_radii(&border, frame);
+  struct window_target info = window_read_target(border.cid, border.target_wid, TARGET_UPDATE);
+  assert(target_queries == 1 && radius_reads == 1);
+  assert(info.tags == (WINDOW_TAG_STICKY | WINDOW_TAG_DOCUMENT) && info.level == 7);
+  struct corner_radii r = border_target_corner_radii(&border, frame, info.radius);
   printf("[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%u]\n",
          r.top_left, r.top_right, r.bottom_left, r.bottom_right, border.radius, border.inner_radius, queried_display);
+}
+
+static void target_snapshot(void) {
+  reported_radius = 11;
+  struct window_target move = window_read_target(0, target, TARGET_MOVE);
+  assert(target_queries == 1 && radius_reads == 1);
+  assert(!move.tags && !move.level);
+  struct window_target proxy = window_read_target(0, target, TARGET_PROXY);
+  assert(target_queries == 2 && radius_reads == 1);
+  assert(proxy.tags == (WINDOW_TAG_STICKY | WINDOW_TAG_DOCUMENT));
+  printf("[%.9g,%.9g,%d]\n", move.radius, proxy.radius, proxy.level);
 }
 
 static void path(struct args *args) {
@@ -384,6 +434,7 @@ int main(int argc, char **argv) {
   if (!strcmp(operation, "layout")) layout(&args);
   else if (!strcmp(operation, "render")) render(&args);
   else if (!strcmp(operation, "radii")) radii(&args);
+  else if (!strcmp(operation, "target")) target_snapshot();
   else if (!strcmp(operation, "path")) path(&args);
   else if (!strcmp(operation, "sheets")) sheets(&args);
   else if (!strcmp(operation, "mission")) mission(&args);

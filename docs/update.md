@@ -51,6 +51,21 @@ with plannotator-tui.
 Use the [patch property catalogue](../tests/patches.md) to compare behavior
 before and after dropping or rebasing a patch.
 
+- JankyBorders keeps the display geometry, backdrop tracking, sheet queries
+  and strip painting in separate headers under `src/misc/`. Apply
+  `border-strips.patch` last. The pixel tests compile the renderer just
+  before that patch as their reference. Share paths and gradients within
+  one redraw only. Don't cache window metadata between updates.
+- Plannotator's `colour-roles` and `border-role` patches own the Markdown
+  and border styles. The `review-syntax` and `grok-fixtures` patches fix
+  independent upstream tests. Check each separately when updating.
+- Plannotator 0.27.1 [optimizes for download size](https://github.com/plannotator/plannotator-tui/blob/v0.27.1/Cargo.toml#L55-L59).
+  The Nix package uses [Cargo's release defaults](https://doc.rust-lang.org/1.100.1/cargo/reference/profiles.html#release)
+  for LTO and codegen units. If upstream returns to those defaults, remove
+  the overrides. Compare clean builds with `nix build --rebuild -L --no-link .#plannotator-tui`.
+  Record both Cargo compile times, the installed size and snapshot timings;
+  a cache hit isn't a build measurement.
+
 When you update either package, follow these steps:
 
 1. In a checkout of the new upstream release, apply the patches you still
